@@ -1,0 +1,542 @@
+---
+title: "Poisson Regression and Maximum Likelihood Estimation"
+subtitle: "A Case Study of Blueprinty's Software and Patent Awards"
+author: "Xu Ha"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: false
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    theme: cosmo
+    df-print: paged
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| echo: false
+#| label: setup
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+from scipy import optimize
+from scipy.special import gammaln
+from scipy.stats import norm
+import statsmodels.api as sm
+
+# Visual style — a single palette used throughout
+PALETTE = {
+    "noncust":  "#9aa0a6",   # warm grey
+    "cust":     "#1f6feb",   # Blueprinty blue
+    "accent":   "#d97706",   # amber
+    "ink":      "#1f2937",
+    "grid":     "#e5e7eb",
+}
+
+plt.rcParams.update({
+    "figure.dpi": 110,
+    "savefig.dpi": 110,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.edgecolor": "#374151",
+    "axes.labelcolor": "#374151",
+    "axes.titlesize": 12,
+    "axes.titleweight": "bold",
+    "axes.titlepad": 12,
+    "xtick.color": "#4b5563",
+    "ytick.color": "#4b5563",
+    "font.family": "DejaVu Sans",
+    "grid.color": PALETTE["grid"],
+    "grid.linewidth": 0.8,
+})
+```
+
+## Introduction
+
+[Blueprinty](https://example.com) is a small software firm that sells a single product: a Computer-Aided-Design (CAD) tool tailored specifically to the quirks of US Patent and Trademark Office submissions. Their pitch to engineering firms is simple — *use our software, and more of your patent applications will be approved.* The marketing team would like to put numbers behind that claim.
+
+The cleanest way to evaluate the claim would be a within-firm comparison: take each firm's success rate **before** adopting Blueprinty, compare it to the rate **after**, and average across firms. No such longitudinal dataset exists. What Blueprinty does have is a cross-section of **1,500 mature engineering firms**, including:
+
+- the number of patents each firm was awarded in the last 5 years,
+- the firm's age (in years since incorporation),
+- its US region, and
+- whether it is currently a Blueprinty customer.
+
+This kind of observational data lets us *describe* differences between Blueprinty's customers and everyone else — but turning a difference into a causal claim is tricky. Blueprinty's customers are not randomly assigned: they self-select into the product. If customers happen to be older, or concentrated in patent-heavy regions, then a raw difference in average patent counts will confound "the effect of the software" with "the kind of firms that buy the software." Most of this post is about taking that confounding seriously.
+
+The plan is to fit a **Poisson regression** by **maximum likelihood**, first by hand and then sanity-checked against `statsmodels`, so we can read the customer effect off the model while holding age and region fixed. We will work through the math, code each step from scratch, and end with a counterfactual exercise that translates the regression coefficient into a number Blueprinty's marketing team might actually want to quote.
+
+## Exploring the Data
+
+Before any modeling, a look at the raw shape of the data.
+
+```{python}
+#| label: load-data
+df = pd.read_csv("blueprinty.csv")
+df.head()
+```
+
+```{python}
+#| echo: false
+#| label: summary-counts
+n_total = len(df)
+n_cust = int(df["iscustomer"].sum())
+n_non = n_total - n_cust
+```
+
+The dataset contains **`{python} n_total`** firms, of which **`{python} n_cust`** (≈ `{python} f"{n_cust/n_total:.0%}"`) are Blueprinty customers and **`{python} n_non`** are not.
+
+### Patent counts by customer status
+
+```{python}
+#| echo: false
+#| label: fig-patents-hist
+#| fig-cap: "Distribution of patents over the last five years, split by customer status. The customer distribution sits visibly to the right."
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharex=True, sharey=True)
+bins = np.arange(-0.5, df["patents"].max() + 1.5, 1)
+
+groups = [
+    (axes[0], 0, "Non-customers", PALETTE["noncust"]),
+    (axes[1], 1, "Customers",     PALETTE["cust"]),
+]
+
+for ax, val, label, color in groups:
+    sub = df.loc[df["iscustomer"] == val, "patents"]
+    ax.hist(sub, bins=bins, color=color, edgecolor="white", linewidth=0.7)
+    ax.axvline(sub.mean(), color=PALETTE["accent"], linewidth=2, linestyle="--")
+    ax.text(sub.mean() + 0.25, ax.get_ylim()[1] * 0.92 if False else 200,
+            f"mean = {sub.mean():.2f}",
+            color=PALETTE["accent"], fontsize=10, fontweight="bold")
+    ax.set_title(f"{label}  (n = {len(sub):,})")
+    ax.set_xlabel("Patents awarded in the last 5 years")
+    ax.grid(axis="y", alpha=0.6)
+    ax.set_axisbelow(True)
+
+axes[0].set_ylabel("Number of firms")
+fig.suptitle("Patent counts: customers shift right", y=1.02, fontsize=13, fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| echo: false
+mean_table = (
+    df.groupby("iscustomer")["patents"]
+      .agg(["count", "mean", "std"])
+      .rename(index={0: "Non-customer", 1: "Customer"})
+      .rename(columns={"count": "n", "mean": "Mean patents", "std": "SD"})
+      .round(3)
+)
+mean_table
+```
+
+Customers average **`{python} f"{df.loc[df.iscustomer==1, 'patents'].mean():.2f}"`** patents over five years versus **`{python} f"{df.loc[df.iscustomer==0, 'patents'].mean():.2f}"`** for non-customers — a raw difference of about **`{python} f"{df.loc[df.iscustomer==1, 'patents'].mean() - df.loc[df.iscustomer==0, 'patents'].mean():.2f}"`** patents. The distributions overlap heavily, but the customer distribution is visibly shifted right and has a longer upper tail. This is what marketing wants to point at. The next two checks ask whether something other than the software might be driving this.
+
+### Region
+
+```{python}
+#| echo: false
+#| label: fig-region
+#| fig-cap: "Regional composition of customers vs. non-customers. Customers are heavily concentrated in the Northeast."
+
+region_order = ["Northeast", "Midwest", "South", "Southwest", "Northwest"]
+region_share = (
+    pd.crosstab(df["region"], df["iscustomer"], normalize="columns")
+      .reindex(region_order)
+)
+region_share.columns = ["Non-customer", "Customer"]
+
+x = np.arange(len(region_order))
+w = 0.38
+fig, ax = plt.subplots(figsize=(9, 4.2))
+ax.bar(x - w/2, region_share["Non-customer"], width=w,
+       label="Non-customers", color=PALETTE["noncust"], edgecolor="white")
+ax.bar(x + w/2, region_share["Customer"], width=w,
+       label="Customers", color=PALETTE["cust"], edgecolor="white")
+
+ax.set_xticks(x); ax.set_xticklabels(region_order)
+ax.yaxis.set_major_formatter(mtick.PercentFormatter(1.0))
+ax.set_ylabel("Share within group")
+ax.set_title("Where are customers located?")
+ax.grid(axis="y", alpha=0.6); ax.set_axisbelow(True)
+ax.legend(frameon=False, loc="upper right")
+
+for i, (nc, c) in enumerate(zip(region_share["Non-customer"], region_share["Customer"])):
+    ax.text(i - w/2, nc + 0.01, f"{nc:.0%}", ha="center", fontsize=9, color="#4b5563")
+    ax.text(i + w/2, c + 0.01,  f"{c:.0%}",  ha="center", fontsize=9, color=PALETTE["cust"], fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+The regional pattern is dramatic. Roughly **68%** of customers are in the **Northeast**, compared to only about **27%** of non-customers. If the Northeast happens to be a more patent-prolific region for unrelated reasons — denser academic clusters, more biotech, whatever — then "customers patent more" might really be "Northeastern firms patent more." We will need region in the regression.
+
+### Firm age
+
+```{python}
+#| echo: false
+#| label: fig-age
+#| fig-cap: "Age distributions are quite similar; customers are slightly older on average."
+
+fig, ax = plt.subplots(figsize=(9, 4.2))
+for val, color, label in [(0, PALETTE["noncust"], "Non-customers"),
+                          (1, PALETTE["cust"],    "Customers")]:
+    sub = df.loc[df["iscustomer"] == val, "age"]
+    ax.hist(sub, bins=np.arange(0, 55, 2.5),
+            alpha=0.65, color=color, edgecolor="white", linewidth=0.7, label=label)
+    ax.axvline(sub.mean(), color=color, linestyle="--", linewidth=1.8)
+
+ax.set_xlabel("Firm age (years since incorporation)")
+ax.set_ylabel("Number of firms")
+ax.set_title("Customers are only slightly older than non-customers")
+ax.grid(axis="y", alpha=0.6); ax.set_axisbelow(True)
+ax.legend(frameon=False)
+plt.tight_layout()
+plt.show()
+```
+
+```{python}
+#| echo: false
+age_table = (
+    df.groupby("iscustomer")["age"]
+      .agg(["mean", "std", "median"])
+      .rename(index={0: "Non-customer", 1: "Customer"})
+      .round(2)
+)
+age_table
+```
+
+The age distributions are not identical — customers are on average about a year older — but they overlap heavily. Age is a milder confounder than region, but still worth controlling, especially because the relationship between firm age and patenting is plausibly **non-linear**: young firms have ramped up, very old firms may have plateaued or shifted to lower-volume work. We will let the model see both `age` and `age²`.
+
+## A Simple Poisson Model via Maximum Likelihood
+
+Patent counts are non-negative integers — most firms have a handful, a few have none, a few have many. A Normal model is the wrong tool: it permits negative and fractional values, and it forces a fixed variance. The natural starting point for a count outcome is the **Poisson distribution**, which lives on $\{0, 1, 2, \dots\}$ and has the convenient property that its mean equals its variance.
+
+### Likelihood
+
+If $Y_i \sim \text{Poisson}(\lambda)$ independently for $i = 1, \dots, n$, the PMF is
+
+$$
+f(Y_i \mid \lambda) \;=\; \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}.
+$$
+
+Under the iid assumption the joint likelihood is the product:
+
+$$
+L(\lambda \mid Y_1, \dots, Y_n) \;=\; \prod_{i=1}^{n} \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}
+\;=\; \frac{e^{-n\lambda}\, \lambda^{\sum_i Y_i}}{\prod_i Y_i!}.
+$$
+
+Products are awkward to maximize, so we take logs and turn it into a sum:
+
+$$
+\ell(\lambda) \;=\; \log L \;=\; -n\lambda \;+\; \Bigl(\sum_{i=1}^{n} Y_i\Bigr) \log \lambda \;-\; \sum_{i=1}^{n} \log Y_i!.
+$$
+
+The last term doesn't depend on $\lambda$, so it doesn't affect the MLE — but we'll keep it in the code to report a real log-likelihood value.
+
+A quick analytic derivation confirms what we will see numerically. Differentiate with respect to $\lambda$, set to zero:
+
+$$
+\frac{d\ell}{d\lambda} \;=\; -n \;+\; \frac{\sum_i Y_i}{\lambda} \;=\; 0
+\quad\Longrightarrow\quad
+\hat{\lambda}_{\text{MLE}} \;=\; \frac{1}{n}\sum_{i=1}^n Y_i \;=\; \bar Y.
+$$
+
+So the MLE is just the sample mean — which "feels right," because $E[Y] = \lambda$ for a Poisson.
+
+### Coding the log-likelihood
+
+```{python}
+#| label: simple-ll
+def poisson_loglikelihood(lam, Y):
+    """Log-likelihood of an iid Poisson sample with rate `lam`."""
+    if np.any(np.asarray(lam) <= 0):
+        return -np.inf
+    return np.sum(Y * np.log(lam) - lam - gammaln(Y + 1))
+```
+
+### What does the log-likelihood look like?
+
+```{python}
+#| echo: false
+#| label: fig-ll
+#| fig-cap: "Log-likelihood of the patent data as a function of λ. The peak — where the curve flattens — is the MLE."
+
+Y = df["patents"].values
+lam_grid = np.linspace(0.5, 8.0, 300)
+ll_vals = np.array([poisson_loglikelihood(l, Y) for l in lam_grid])
+
+mle = Y.mean()
+ll_at_mle = poisson_loglikelihood(mle, Y)
+
+fig, ax = plt.subplots(figsize=(9, 4.5))
+ax.plot(lam_grid, ll_vals, color=PALETTE["cust"], linewidth=2.4)
+ax.axvline(mle, color=PALETTE["accent"], linestyle="--", linewidth=1.8)
+ax.scatter([mle], [ll_at_mle], color=PALETTE["accent"], zorder=5, s=60)
+ax.annotate(f"  MLE ≈ {mle:.3f}\n  ℓ(λ̂) ≈ {ll_at_mle:,.1f}",
+            xy=(mle, ll_at_mle), xytext=(mle + 0.6, ll_at_mle - 700),
+            fontsize=10, color=PALETTE["accent"], fontweight="bold")
+ax.set_xlabel("λ (Poisson rate)")
+ax.set_ylabel("log-likelihood")
+ax.set_title("Log-likelihood curve — single λ, no covariates")
+ax.grid(alpha=0.5); ax.set_axisbelow(True)
+plt.tight_layout()
+plt.show()
+```
+
+You read the MLE off the curve by finding the **highest point**: the value of $\lambda$ at which the log-likelihood peaks. The shape is concave and smooth, which is why an optimizer can find the peak reliably.
+
+### Numerical MLE
+
+```{python}
+#| label: simple-mle
+neg_ll = lambda lam, Y: -poisson_loglikelihood(lam[0], Y)
+res = optimize.minimize(neg_ll, x0=[1.0], args=(Y,), method="Nelder-Mead")
+
+lambda_hat_mle = res.x[0]
+ybar = Y.mean()
+
+pd.DataFrame({
+    "Quantity": ["Numerical MLE  λ̂", "Sample mean  Ȳ", "Difference"],
+    "Value":    [f"{lambda_hat_mle:.6f}", f"{ybar:.6f}",
+                 f"{abs(lambda_hat_mle - ybar):.2e}"],
+})
+```
+
+The numerical optimizer lands on the same number as the sample mean, up to numerical precision. This is exactly what the algebra predicted: for a single-parameter Poisson, $\hat\lambda_{\text{MLE}} = \bar Y$ is not just a rule of thumb — it is the analytic solution to the score equation, and any reasonable optimizer must find it.
+
+## Poisson Regression
+
+A single $\lambda$ for every firm assumes every firm patents at the same rate. We don't believe that — we already saw that customers and non-customers, and different regions, look different. The natural extension is to let each firm have its own rate $\lambda_i$ that depends on its characteristics:
+
+$$
+Y_i \sim \text{Poisson}(\lambda_i), \qquad \lambda_i \;=\; \exp(X_i' \beta).
+$$
+
+Two things to notice about this specification:
+
+1. **Why exponentiate?** $\lambda_i$ must be a positive number — it's a Poisson rate — but $X_i' \beta$ is a linear combination that can return anything in $(-\infty, +\infty)$. The exponential is the standard *inverse link* for Poisson regression: it maps the real line to the positive reals and gives coefficients a clean **multiplicative** interpretation. A one-unit change in a predictor multiplies the expected count by $e^{\beta}$.
+
+2. **Substitute $\lambda_i$ into the log-likelihood.** The Poisson log-likelihood becomes:
+
+$$
+\ell(\beta) \;=\; \sum_{i=1}^{n} \bigl[\, Y_i\, X_i'\beta \;-\; \exp(X_i'\beta) \;-\; \log Y_i! \,\bigr].
+$$
+
+This is what we maximize over $\beta$.
+
+### Design matrix
+
+The design matrix has an intercept, `age` and `age²` (because the age–patent relationship is unlikely to be perfectly linear), the `iscustomer` indicator, and dummies for four of the five regions. **We drop one region** (the `Midwest` here) because including all five would be perfectly collinear with the intercept — every firm belongs to exactly one region, so the five region dummies sum to a column of ones, which is what the intercept already represents. The dropped region becomes the implicit baseline; the remaining four coefficients are read as differences from that baseline.
+
+```{python}
+#| label: design-matrix
+X_design = pd.DataFrame({
+    "intercept":  1.0,
+    "age":        df["age"],
+    "age_sq":     df["age"] ** 2,
+    "iscustomer": df["iscustomer"].astype(float),
+})
+region_dummies = pd.get_dummies(df["region"], prefix="region", drop_first=True).astype(float)
+X_design = pd.concat([X_design, region_dummies], axis=1)
+X = X_design.values
+feature_names = list(X_design.columns)
+feature_names
+```
+
+### Log-likelihood for the regression model
+
+```{python}
+#| label: reg-ll
+def poisson_regression_loglikelihood(beta, Y, X):
+    """Poisson regression log-likelihood with log link."""
+    eta = np.clip(X @ beta, -30, 30)        # numerical guardrail
+    lam = np.exp(eta)
+    return np.sum(Y * eta - lam - gammaln(Y + 1))
+
+def poisson_regression_score(beta, Y, X):
+    """Gradient of the log-likelihood — used to speed up the optimizer."""
+    eta = np.clip(X @ beta, -30, 30)
+    return X.T @ (Y - np.exp(eta))
+```
+
+### MLE by numerical optimization
+
+```{python}
+#| label: reg-mle
+beta_init = np.zeros(X.shape[1])
+beta_init[0] = np.log(Y.mean())             # warm start at the intercept-only MLE
+
+neg_ll = lambda b: -poisson_regression_loglikelihood(b, Y, X)
+neg_score = lambda b: -poisson_regression_score(b, Y, X)
+
+opt = optimize.minimize(neg_ll, beta_init, jac=neg_score, method="BFGS")
+beta_hat = opt.x
+
+# Standard errors from the analytic Hessian of the Poisson log-likelihood:
+# H(β) = -Σ exp(x'β) x x' = -X' diag(λ̂) X.
+# The information matrix is X' diag(λ̂) X, and Var(β̂) = (X' diag(λ̂) X)^(-1).
+lam_hat = np.exp(X @ beta_hat)
+info = X.T @ (X * lam_hat[:, None])
+cov_beta = np.linalg.inv(info)
+se_hat   = np.sqrt(np.diag(cov_beta))
+```
+
+```{python}
+#| echo: false
+#| label: tbl-mle
+z   = beta_hat / se_hat
+pv  = 2 * (1 - norm.cdf(np.abs(z)))
+ci_lo = beta_hat - 1.96 * se_hat
+ci_hi = beta_hat + 1.96 * se_hat
+
+stars = np.where(pv < 0.001, "***",
+         np.where(pv < 0.01, "**",
+         np.where(pv < 0.05, "*",
+         np.where(pv < 0.10, ".", ""))))
+
+results_df = pd.DataFrame({
+    "Coefficient":  [f"{b:+.4f}" for b in beta_hat],
+    "Std. error":   [f"{s:.4f}"  for s in se_hat],
+    "z":            [f"{zi:+.2f}" for zi in z],
+    "p-value":      [f"{p:.4f}"  for p in pv],
+    "95% CI":       [f"[{lo:+.3f}, {hi:+.3f}]" for lo, hi in zip(ci_lo, ci_hi)],
+    "":             stars,
+}, index=feature_names)
+results_df.index.name = "Predictor"
+
+# A bit of styling — bold the customer row and the intercept row separator.
+def style_results(df):
+    sty = (df.style
+             .set_table_styles([
+                 {"selector": "th", "props": "background-color:#1f6feb; color:white; font-weight:600; text-align:left; padding:6px 10px;"},
+                 {"selector": "td", "props": "padding:6px 10px; border-bottom:1px solid #e5e7eb;"},
+                 {"selector": "caption", "props": "caption-side:top; font-weight:700; color:#1f2937; padding-bottom:6px;"},
+             ])
+             .set_caption("MLE of Poisson regression (from-scratch implementation)")
+             .set_properties(**{"font-size":"0.95em"}))
+    return sty
+
+style_results(results_df)
+```
+
+Significance codes: `***` p < 0.001, `**` p < 0.01, `*` p < 0.05, `.` p < 0.10.
+
+### Sanity check: `statsmodels` GLM
+
+If we have written the likelihood correctly, fitting the same model with `statsmodels.GLM` (`family = Poisson()`) should reproduce the coefficients to high precision. Standard errors may differ by a hair because `statsmodels` uses its own internally computed information matrix.
+
+```{python}
+#| label: glm-fit
+glm = sm.GLM(Y, X, family=sm.families.Poisson()).fit()
+
+compare = pd.DataFrame({
+    "From-scratch β̂": beta_hat,
+    "GLM β̂":          glm.params,
+    "From-scratch SE": se_hat,
+    "GLM SE":          glm.bse,
+}, index=feature_names).round(5)
+compare.index.name = "Predictor"
+compare
+```
+
+The agreement is essentially perfect — coefficients match out to several decimal places and standard errors track each other closely. This is the usual cross-check after implementing an MLE from scratch: get the closed-form gradient right, and your optimizer should produce the same numbers as a mature statistical package.
+
+### Interpretation
+
+Reading down the coefficient table:
+
+- **Age** has a positive coefficient (+0.149) and **age²** has a negative coefficient (−0.003), both highly significant. Together they describe an **inverted-U** relationship: patenting picks up as a firm matures, peaks somewhere in middle age, then slowly tapers. Solving $\frac{d}{d \text{age}}(\beta_1 \text{age} + \beta_2 \text{age}^2) = 0$ implies the peak is near $-\beta_1 / (2\beta_2) \approx$ **`{python} f"{-beta_hat[1] / (2*beta_hat[2]):.1f}"`** years. That's plausible — old enough to have built an R&D pipeline, not so old that the firm has stopped innovating aggressively.
+
+- **Region** coefficients are all small and statistically indistinguishable from zero **once we control for age and customer status**. The 5-region pattern we saw in the raw data — customers concentrated in the Northeast — does not survive as a *direct* effect on patenting; in this dataset, region matters mainly as a confounder for who chooses Blueprinty.
+
+- **`iscustomer`** has a coefficient of **+0.208** with a standard error of about 0.031 — a z-statistic above 6 and a p-value indistinguishable from zero at standard cutoffs. Because the model is multiplicative on $\lambda$, this coefficient says that, holding age and region fixed, customers' expected patent count is multiplied by $\exp(0.208) \approx$ **`{python} f"{np.exp(beta_hat[feature_names.index('iscustomer')]):.3f}"`** — roughly a **23% higher rate** of patents per firm.
+
+The sign is what marketing was hoping for; the magnitude is large enough to matter; and the precision is tight enough that it is unlikely to be sampling noise. Whether it really *is* the software is a different question, which we take up next.
+
+## The Effect of Blueprinty's Software
+
+The coefficient $\hat\beta_{\text{iscustomer}} = 0.208$ is not "additional patents per customer" — that's an additive idea, and the Poisson model is multiplicative on the rate. To turn the coefficient into something the marketing team can actually quote, the standard move is a **counterfactual prediction**: we ask the model, for each firm in the data, "what would I predict if this firm were *not* a customer? What if it *were*?" — then average the difference.
+
+```{python}
+#| label: counterfactual
+ic_idx = feature_names.index("iscustomer")
+
+X0 = X.copy(); X0[:, ic_idx] = 0    # everyone "made" a non-customer
+X1 = X.copy(); X1[:, ic_idx] = 1    # everyone "made" a customer
+
+y0_hat = np.exp(X0 @ beta_hat)
+y1_hat = np.exp(X1 @ beta_hat)
+
+ate     = (y1_hat - y0_hat).mean()
+pct     = (y1_hat.mean() / y0_hat.mean() - 1) * 100
+```
+
+```{python}
+#| echo: false
+#| label: tbl-cf
+cf_table = pd.DataFrame({
+    "Quantity": [
+        "Average predicted patents — everyone as non-customer",
+        "Average predicted patents — everyone as customer",
+        "Average treatment effect  (ŷ₁ − ŷ₀)",
+        "Percent increase  (ŷ₁ / ŷ₀ − 1)",
+    ],
+    "Value": [
+        f"{y0_hat.mean():.3f}",
+        f"{y1_hat.mean():.3f}",
+        f"{ate:+.3f}  patents over 5 years",
+        f"{pct:+.2f} %",
+    ],
+})
+cf_table
+```
+
+```{python}
+#| echo: false
+#| label: fig-cf
+#| fig-cap: "Predicted patents over five years for each firm, under the two counterfactuals. The vertical lines are the group means; the rightward shift from grey to blue is the average treatment effect."
+
+fig, ax = plt.subplots(figsize=(9, 4.5))
+bins = np.linspace(0, max(y0_hat.max(), y1_hat.max()) + 1, 40)
+ax.hist(y0_hat, bins=bins, alpha=0.7, color=PALETTE["noncust"],
+        edgecolor="white", linewidth=0.6, label="ŷ₀  (as non-customer)")
+ax.hist(y1_hat, bins=bins, alpha=0.7, color=PALETTE["cust"],
+        edgecolor="white", linewidth=0.6, label="ŷ₁  (as customer)")
+ax.axvline(y0_hat.mean(), color=PALETTE["noncust"], linestyle="--", linewidth=2)
+ax.axvline(y1_hat.mean(), color=PALETTE["cust"],   linestyle="--", linewidth=2)
+ax.annotate("", xy=(y1_hat.mean(), 60), xytext=(y0_hat.mean(), 60),
+            arrowprops=dict(arrowstyle="->", color=PALETTE["accent"], lw=2.2))
+ax.text((y0_hat.mean() + y1_hat.mean()) / 2, 75,
+        f"+{ate:.2f} patents",
+        ha="center", color=PALETTE["accent"], fontweight="bold", fontsize=11)
+ax.set_xlabel("Predicted patents over 5 years")
+ax.set_ylabel("Number of firms")
+ax.set_title("Counterfactual predictions: every firm, both ways")
+ax.legend(frameon=False, loc="upper right")
+ax.grid(alpha=0.5); ax.set_axisbelow(True)
+plt.tight_layout()
+plt.show()
+```
+
+Averaged over all 1,500 firms, switching every firm's status from "not a customer" to "customer" raises predicted patents by about **`{python} f"{ate:.2f}"` patents over five years**, or about **`{python} f"{pct:.0f}%"`** more than the non-customer baseline. That is the number the model lets us write down.
+
+### What this does — and doesn't — establish
+
+This is the careful paragraph. The analysis says: *among the firms in this sample, after controlling for age, age², and region, being a Blueprinty customer is associated with a 23% higher Poisson rate of patent awards.* That is statistically robust and meaningfully sized.
+
+What it cannot say is that **the software caused** those patents. The crucial sentence from the introduction still applies: customers are not randomly assigned. We have controlled for the firm characteristics in the dataset, but the dataset is small — four predictors plus four region dummies. The kinds of variables we cannot see, but that plausibly drive both adoption *and* patenting, are exactly the kinds of variables that bias an observational comparison:
+
+- firms with stronger in-house R&D teams may be both more aggressive patent filers *and* more likely to invest in specialized CAD software,
+- firms with patent attorneys on retainer may file more applications *and* hear about Blueprinty through their attorney's network,
+- a firm in a high-growth phase may be hiring, filing, *and* upgrading its toolchain at the same time.
+
+Any of these would show up as an `iscustomer` effect even if Blueprinty's software were doing nothing. The 23% number is therefore best read as **evidence consistent with Blueprinty's claim** — not a clean estimate of its causal impact. A randomized rollout, a difference-in-differences design around new customers, or a regression-discontinuity at a price threshold would be the next analytic step. With the data we have, this is as far as the regression can honestly take us.

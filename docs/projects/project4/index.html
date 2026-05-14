@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.13">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Xu Ha">
+<meta name="dcterms.date" content="2026-05-14">
+
+<title>Poisson Regression and Maximum Likelihood Estimation – Xu Ha’s Website</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-ac077c1e730dfeb5e42400639d17284e.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db42b38a03f4774f13277cad1061e411.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Xu Ha’s Website</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../resume.html"> 
+<span class="menu-text">Resume</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction">Introduction</a></li>
+  <li><a href="#exploring-the-data" id="toc-exploring-the-data" class="nav-link" data-scroll-target="#exploring-the-data">Exploring the Data</a></li>
+  <li><a href="#a-simple-poisson-model-via-maximum-likelihood" id="toc-a-simple-poisson-model-via-maximum-likelihood" class="nav-link" data-scroll-target="#a-simple-poisson-model-via-maximum-likelihood">A Simple Poisson Model via Maximum Likelihood</a></li>
+  <li><a href="#poisson-regression" id="toc-poisson-regression" class="nav-link" data-scroll-target="#poisson-regression">Poisson Regression</a></li>
+  <li><a href="#the-effect-of-blueprintys-software" id="toc-the-effect-of-blueprintys-software" class="nav-link" data-scroll-target="#the-effect-of-blueprintys-software">The Effect of Blueprinty’s Software</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<div class="quarto-title-block"><div><h1 class="title">Poisson Regression and Maximum Likelihood Estimation</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
+<p class="subtitle lead">A Case Study of Blueprinty’s Software and Patent Awards</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Xu Ha </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">May 14, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p><a href="https://example.com">Blueprinty</a> is a small software firm that sells a single product: a Computer-Aided-Design (CAD) tool tailored specifically to the quirks of US Patent and Trademark Office submissions. Their pitch to engineering firms is simple — <em>use our software, and more of your patent applications will be approved.</em> The marketing team would like to put numbers behind that claim.</p>
+<p>The cleanest way to evaluate the claim would be a within-firm comparison: take each firm’s success rate <strong>before</strong> adopting Blueprinty, compare it to the rate <strong>after</strong>, and average across firms. No such longitudinal dataset exists. What Blueprinty does have is a cross-section of <strong>1,500 mature engineering firms</strong>, including:</p>
+<ul>
+<li>the number of patents each firm was awarded in the last 5 years,</li>
+<li>the firm’s age (in years since incorporation),</li>
+<li>its US region, and</li>
+<li>whether it is currently a Blueprinty customer.</li>
+</ul>
+<p>This kind of observational data lets us <em>describe</em> differences between Blueprinty’s customers and everyone else — but turning a difference into a causal claim is tricky. Blueprinty’s customers are not randomly assigned: they self-select into the product. If customers happen to be older, or concentrated in patent-heavy regions, then a raw difference in average patent counts will confound “the effect of the software” with “the kind of firms that buy the software.” Most of this post is about taking that confounding seriously.</p>
+<p>The plan is to fit a <strong>Poisson regression</strong> by <strong>maximum likelihood</strong>, first by hand and then sanity-checked against <code>statsmodels</code>, so we can read the customer effect off the model while holding age and region fixed. We will work through the math, code each step from scratch, and end with a counterfactual exercise that translates the regression coefficient into a number Blueprinty’s marketing team might actually want to quote.</p>
+</section>
+<section id="exploring-the-data" class="level2">
+<h2 class="anchored" data-anchor-id="exploring-the-data">Exploring the Data</h2>
+<p>Before any modeling, a look at the raw shape of the data.</p>
+<div id="cell-load-data" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.read_csv(<span class="st">"blueprinty.csv"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>df.head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="load-data" class="cell-output cell-output-display" data-execution_count="2">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">patents</th>
+<th data-quarto-table-cell-role="th">region</th>
+<th data-quarto-table-cell-role="th">age</th>
+<th data-quarto-table-cell-role="th">iscustomer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>0</td>
+<td>Midwest</td>
+<td>32.5</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>3</td>
+<td>Southwest</td>
+<td>37.5</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>4</td>
+<td>Northwest</td>
+<td>27.0</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>3</td>
+<td>Northeast</td>
+<td>24.5</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>3</td>
+<td>Southwest</td>
+<td>37.0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The dataset contains <strong>1500</strong> firms, of which <strong>481</strong> (≈ 32%) are Blueprinty customers and <strong>1019</strong> are not.</p>
+<section id="patent-counts-by-customer-status" class="level3">
+<h3 class="anchored" data-anchor-id="patent-counts-by-customer-status">Patent counts by customer status</h3>
+<div id="cell-fig-patents-hist" class="cell" data-execution_count="4">
+<div class="cell-output cell-output-display">
+<div id="fig-patents-hist" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-patents-hist-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-patents-hist-output-1.png" width="1088" height="453" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-patents-hist-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Distribution of patents over the last five years, split by customer status. The customer distribution sits visibly to the right.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="15a353da" class="cell" data-execution_count="5">
+<div class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">n</th>
+<th data-quarto-table-cell-role="th">Mean patents</th>
+<th data-quarto-table-cell-role="th">SD</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">iscustomer</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">Non-customer</th>
+<td>1019</td>
+<td>3.473</td>
+<td>2.225</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">Customer</th>
+<td>481</td>
+<td>4.133</td>
+<td>2.547</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>Customers average <strong>4.13</strong> patents over five years versus <strong>3.47</strong> for non-customers — a raw difference of about <strong>0.66</strong> patents. The distributions overlap heavily, but the customer distribution is visibly shifted right and has a longer upper tail. This is what marketing wants to point at. The next two checks ask whether something other than the software might be driving this.</p>
+</section>
+<section id="region" class="level3">
+<h3 class="anchored" data-anchor-id="region">Region</h3>
+<div id="cell-fig-region" class="cell" data-execution_count="6">
+<div class="cell-output cell-output-display">
+<div id="fig-region" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-region-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-region-output-1.png" width="978" height="450" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-region-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Regional composition of customers vs.&nbsp;non-customers. Customers are heavily concentrated in the Northeast.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The regional pattern is dramatic. Roughly <strong>68%</strong> of customers are in the <strong>Northeast</strong>, compared to only about <strong>27%</strong> of non-customers. If the Northeast happens to be a more patent-prolific region for unrelated reasons — denser academic clusters, more biotech, whatever — then “customers patent more” might really be “Northeastern firms patent more.” We will need region in the regression.</p>
+</section>
+<section id="firm-age" class="level3">
+<h3 class="anchored" data-anchor-id="firm-age">Firm age</h3>
+<div id="cell-fig-age" class="cell" data-execution_count="7">
+<div class="cell-output cell-output-display">
+<div id="fig-age" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-age-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-age-output-1.png" width="978" height="450" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-age-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Age distributions are quite similar; customers are slightly older on average.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="84e063c0" class="cell" data-execution_count="8">
+<div class="cell-output cell-output-display" data-execution_count="8">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">mean</th>
+<th data-quarto-table-cell-role="th">std</th>
+<th data-quarto-table-cell-role="th">median</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">iscustomer</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">Non-customer</th>
+<td>26.1</td>
+<td>6.95</td>
+<td>25.5</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">Customer</th>
+<td>26.9</td>
+<td>7.81</td>
+<td>26.5</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The age distributions are not identical — customers are on average about a year older — but they overlap heavily. Age is a milder confounder than region, but still worth controlling, especially because the relationship between firm age and patenting is plausibly <strong>non-linear</strong>: young firms have ramped up, very old firms may have plateaued or shifted to lower-volume work. We will let the model see both <code>age</code> and <code>age²</code>.</p>
+</section>
+</section>
+<section id="a-simple-poisson-model-via-maximum-likelihood" class="level2">
+<h2 class="anchored" data-anchor-id="a-simple-poisson-model-via-maximum-likelihood">A Simple Poisson Model via Maximum Likelihood</h2>
+<p>Patent counts are non-negative integers — most firms have a handful, a few have none, a few have many. A Normal model is the wrong tool: it permits negative and fractional values, and it forces a fixed variance. The natural starting point for a count outcome is the <strong>Poisson distribution</strong>, which lives on <span class="math inline">\(\{0, 1, 2, \dots\}\)</span> and has the convenient property that its mean equals its variance.</p>
+<section id="likelihood" class="level3">
+<h3 class="anchored" data-anchor-id="likelihood">Likelihood</h3>
+<p>If <span class="math inline">\(Y_i \sim \text{Poisson}(\lambda)\)</span> independently for <span class="math inline">\(i = 1, \dots, n\)</span>, the PMF is</p>
+<p><span class="math display">\[
+f(Y_i \mid \lambda) \;=\; \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}.
+\]</span></p>
+<p>Under the iid assumption the joint likelihood is the product:</p>
+<p><span class="math display">\[
+L(\lambda \mid Y_1, \dots, Y_n) \;=\; \prod_{i=1}^{n} \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}
+\;=\; \frac{e^{-n\lambda}\, \lambda^{\sum_i Y_i}}{\prod_i Y_i!}.
+\]</span></p>
+<p>Products are awkward to maximize, so we take logs and turn it into a sum:</p>
+<p><span class="math display">\[
+\ell(\lambda) \;=\; \log L \;=\; -n\lambda \;+\; \Bigl(\sum_{i=1}^{n} Y_i\Bigr) \log \lambda \;-\; \sum_{i=1}^{n} \log Y_i!.
+\]</span></p>
+<p>The last term doesn’t depend on <span class="math inline">\(\lambda\)</span>, so it doesn’t affect the MLE — but we’ll keep it in the code to report a real log-likelihood value.</p>
+<p>A quick analytic derivation confirms what we will see numerically. Differentiate with respect to <span class="math inline">\(\lambda\)</span>, set to zero:</p>
+<p><span class="math display">\[
+\frac{d\ell}{d\lambda} \;=\; -n \;+\; \frac{\sum_i Y_i}{\lambda} \;=\; 0
+\quad\Longrightarrow\quad
+\hat{\lambda}_{\text{MLE}} \;=\; \frac{1}{n}\sum_{i=1}^n Y_i \;=\; \bar Y.
+\]</span></p>
+<p>So the MLE is just the sample mean — which “feels right,” because <span class="math inline">\(E[Y] = \lambda\)</span> for a Poisson.</p>
+</section>
+<section id="coding-the-log-likelihood" class="level3">
+<h3 class="anchored" data-anchor-id="coding-the-log-likelihood">Coding the log-likelihood</h3>
+<div id="simple-ll" class="cell" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_loglikelihood(lam, Y):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Log-likelihood of an iid Poisson sample with rate `lam`."""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.<span class="bu">any</span>(np.asarray(lam) <span class="op">&lt;=</span> <span class="dv">0</span>):</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(Y <span class="op">*</span> np.log(lam) <span class="op">-</span> lam <span class="op">-</span> gammaln(Y <span class="op">+</span> <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="what-does-the-log-likelihood-look-like" class="level3">
+<h3 class="anchored" data-anchor-id="what-does-the-log-likelihood-look-like">What does the log-likelihood look like?</h3>
+<div id="cell-fig-ll" class="cell" data-execution_count="10">
+<div class="cell-output cell-output-display">
+<div id="fig-ll" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ll-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-ll-output-1.png" width="978" height="483" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ll-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Log-likelihood of the patent data as a function of λ. The peak — where the curve flattens — is the MLE.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>You read the MLE off the curve by finding the <strong>highest point</strong>: the value of <span class="math inline">\(\lambda\)</span> at which the log-likelihood peaks. The shape is concave and smooth, which is why an optimizer can find the peak reliably.</p>
+</section>
+<section id="numerical-mle" class="level3">
+<h3 class="anchored" data-anchor-id="numerical-mle">Numerical MLE</h3>
+<div id="cell-simple-mle" class="cell" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>neg_ll <span class="op">=</span> <span class="kw">lambda</span> lam, Y: <span class="op">-</span>poisson_loglikelihood(lam[<span class="dv">0</span>], Y)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> optimize.minimize(neg_ll, x0<span class="op">=</span>[<span class="fl">1.0</span>], args<span class="op">=</span>(Y,), method<span class="op">=</span><span class="st">"Nelder-Mead"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>lambda_hat_mle <span class="op">=</span> res.x[<span class="dv">0</span>]</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>ybar <span class="op">=</span> Y.mean()</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Quantity"</span>: [<span class="st">"Numerical MLE  λ̂"</span>, <span class="st">"Sample mean  Ȳ"</span>, <span class="st">"Difference"</span>],</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>:    [<span class="ss">f"</span><span class="sc">{</span>lambda_hat_mle<span class="sc">:.6f}</span><span class="ss">"</span>, <span class="ss">f"</span><span class="sc">{</span>ybar<span class="sc">:.6f}</span><span class="ss">"</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f"</span><span class="sc">{</span><span class="bu">abs</span>(lambda_hat_mle <span class="op">-</span> ybar)<span class="sc">:.2e}</span><span class="ss">"</span>],</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="simple-mle" class="cell-output cell-output-display" data-execution_count="11">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Quantity</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Numerical MLE λ̂</td>
+<td>3.684668</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Sample mean Ȳ</td>
+<td>3.684667</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Difference</td>
+<td>1.30e-06</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The numerical optimizer lands on the same number as the sample mean, up to numerical precision. This is exactly what the algebra predicted: for a single-parameter Poisson, <span class="math inline">\(\hat\lambda_{\text{MLE}} = \bar Y\)</span> is not just a rule of thumb — it is the analytic solution to the score equation, and any reasonable optimizer must find it.</p>
+</section>
+</section>
+<section id="poisson-regression" class="level2">
+<h2 class="anchored" data-anchor-id="poisson-regression">Poisson Regression</h2>
+<p>A single <span class="math inline">\(\lambda\)</span> for every firm assumes every firm patents at the same rate. We don’t believe that — we already saw that customers and non-customers, and different regions, look different. The natural extension is to let each firm have its own rate <span class="math inline">\(\lambda_i\)</span> that depends on its characteristics:</p>
+<p><span class="math display">\[
+Y_i \sim \text{Poisson}(\lambda_i), \qquad \lambda_i \;=\; \exp(X_i' \beta).
+\]</span></p>
+<p>Two things to notice about this specification:</p>
+<ol type="1">
+<li><p><strong>Why exponentiate?</strong> <span class="math inline">\(\lambda_i\)</span> must be a positive number — it’s a Poisson rate — but <span class="math inline">\(X_i' \beta\)</span> is a linear combination that can return anything in <span class="math inline">\((-\infty, +\infty)\)</span>. The exponential is the standard <em>inverse link</em> for Poisson regression: it maps the real line to the positive reals and gives coefficients a clean <strong>multiplicative</strong> interpretation. A one-unit change in a predictor multiplies the expected count by <span class="math inline">\(e^{\beta}\)</span>.</p></li>
+<li><p><strong>Substitute <span class="math inline">\(\lambda_i\)</span> into the log-likelihood.</strong> The Poisson log-likelihood becomes:</p></li>
+</ol>
+<p><span class="math display">\[
+\ell(\beta) \;=\; \sum_{i=1}^{n} \bigl[\, Y_i\, X_i'\beta \;-\; \exp(X_i'\beta) \;-\; \log Y_i! \,\bigr].
+\]</span></p>
+<p>This is what we maximize over <span class="math inline">\(\beta\)</span>.</p>
+<section id="design-matrix" class="level3">
+<h3 class="anchored" data-anchor-id="design-matrix">Design matrix</h3>
+<p>The design matrix has an intercept, <code>age</code> and <code>age²</code> (because the age–patent relationship is unlikely to be perfectly linear), the <code>iscustomer</code> indicator, and dummies for four of the five regions. <strong>We drop one region</strong> (the <code>Midwest</code> here) because including all five would be perfectly collinear with the intercept — every firm belongs to exactly one region, so the five region dummies sum to a column of ones, which is what the intercept already represents. The dropped region becomes the implicit baseline; the remaining four coefficients are read as differences from that baseline.</p>
+<div id="cell-design-matrix" class="cell" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>X_design <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"intercept"</span>:  <span class="fl">1.0</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age"</span>:        df[<span class="st">"age"</span>],</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age_sq"</span>:     df[<span class="st">"age"</span>] <span class="op">**</span> <span class="dv">2</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"iscustomer"</span>: df[<span class="st">"iscustomer"</span>].astype(<span class="bu">float</span>),</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>region_dummies <span class="op">=</span> pd.get_dummies(df[<span class="st">"region"</span>], prefix<span class="op">=</span><span class="st">"region"</span>, drop_first<span class="op">=</span><span class="va">True</span>).astype(<span class="bu">float</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>X_design <span class="op">=</span> pd.concat([X_design, region_dummies], axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> X_design.values</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>feature_names <span class="op">=</span> <span class="bu">list</span>(X_design.columns)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>feature_names</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="design-matrix" class="cell-output cell-output-display" data-execution_count="12">
+<pre><code>['intercept',
+ 'age',
+ 'age_sq',
+ 'iscustomer',
+ 'region_Northeast',
+ 'region_Northwest',
+ 'region_South',
+ 'region_Southwest']</code></pre>
+</div>
+</div>
+</section>
+<section id="log-likelihood-for-the-regression-model" class="level3">
+<h3 class="anchored" data-anchor-id="log-likelihood-for-the-regression-model">Log-likelihood for the regression model</h3>
+<div id="reg-ll" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_regression_loglikelihood(beta, Y, X):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poisson regression log-likelihood with log link."""</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    eta <span class="op">=</span> np.clip(X <span class="op">@</span> beta, <span class="op">-</span><span class="dv">30</span>, <span class="dv">30</span>)        <span class="co"># numerical guardrail</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    lam <span class="op">=</span> np.exp(eta)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(Y <span class="op">*</span> eta <span class="op">-</span> lam <span class="op">-</span> gammaln(Y <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_regression_score(beta, Y, X):</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gradient of the log-likelihood — used to speed up the optimizer."""</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    eta <span class="op">=</span> np.clip(X <span class="op">@</span> beta, <span class="op">-</span><span class="dv">30</span>, <span class="dv">30</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X.T <span class="op">@</span> (Y <span class="op">-</span> np.exp(eta))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="mle-by-numerical-optimization" class="level3">
+<h3 class="anchored" data-anchor-id="mle-by-numerical-optimization">MLE by numerical optimization</h3>
+<div id="reg-mle" class="cell" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>beta_init <span class="op">=</span> np.zeros(X.shape[<span class="dv">1</span>])</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>beta_init[<span class="dv">0</span>] <span class="op">=</span> np.log(Y.mean())             <span class="co"># warm start at the intercept-only MLE</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>neg_ll <span class="op">=</span> <span class="kw">lambda</span> b: <span class="op">-</span>poisson_regression_loglikelihood(b, Y, X)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>neg_score <span class="op">=</span> <span class="kw">lambda</span> b: <span class="op">-</span>poisson_regression_score(b, Y, X)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>opt <span class="op">=</span> optimize.minimize(neg_ll, beta_init, jac<span class="op">=</span>neg_score, method<span class="op">=</span><span class="st">"BFGS"</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>beta_hat <span class="op">=</span> opt.x</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Standard errors from the analytic Hessian of the Poisson log-likelihood:</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co"># H(β) = -Σ exp(x'β) x x' = -X' diag(λ̂) X.</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co"># The information matrix is X' diag(λ̂) X, and Var(β̂) = (X' diag(λ̂) X)^(-1).</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>lam_hat <span class="op">=</span> np.exp(X <span class="op">@</span> beta_hat)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>info <span class="op">=</span> X.T <span class="op">@</span> (X <span class="op">*</span> lam_hat[:, <span class="va">None</span>])</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>cov_beta <span class="op">=</span> np.linalg.inv(info)</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>se_hat   <span class="op">=</span> np.sqrt(np.diag(cov_beta))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell" data-execution_count="15">
+<div id="tbl-mle" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="15">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-mle-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: MLE of Poisson regression (from-scratch implementation)
+</figcaption>
+<div aria-describedby="tbl-mle-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output cell-output-display" data-execution_count="15">
+<style type="text/css">
+#T_e6820 th {
+  background-color: #1f6feb;
+  color: white;
+  font-weight: 600;
+  text-align: left;
+  padding: 6px 10px;
+}
+#T_e6820 td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #e5e7eb;
+}
+#T_e6820 caption {
+  caption-side: top;
+  font-weight: 700;
+  color: #1f2937;
+  padding-bottom: 6px;
+}
+#T_e6820_row0_col0, #T_e6820_row0_col1, #T_e6820_row0_col2, #T_e6820_row0_col3, #T_e6820_row0_col4, #T_e6820_row0_col5, #T_e6820_row1_col0, #T_e6820_row1_col1, #T_e6820_row1_col2, #T_e6820_row1_col3, #T_e6820_row1_col4, #T_e6820_row1_col5, #T_e6820_row2_col0, #T_e6820_row2_col1, #T_e6820_row2_col2, #T_e6820_row2_col3, #T_e6820_row2_col4, #T_e6820_row2_col5, #T_e6820_row3_col0, #T_e6820_row3_col1, #T_e6820_row3_col2, #T_e6820_row3_col3, #T_e6820_row3_col4, #T_e6820_row3_col5, #T_e6820_row4_col0, #T_e6820_row4_col1, #T_e6820_row4_col2, #T_e6820_row4_col3, #T_e6820_row4_col4, #T_e6820_row4_col5, #T_e6820_row5_col0, #T_e6820_row5_col1, #T_e6820_row5_col2, #T_e6820_row5_col3, #T_e6820_row5_col4, #T_e6820_row5_col5, #T_e6820_row6_col0, #T_e6820_row6_col1, #T_e6820_row6_col2, #T_e6820_row6_col3, #T_e6820_row6_col4, #T_e6820_row6_col5, #T_e6820_row7_col0, #T_e6820_row7_col1, #T_e6820_row7_col2, #T_e6820_row7_col3, #T_e6820_row7_col4, #T_e6820_row7_col5 {
+  font-size: 0.95em;
+}
+</style>
+
+<table id="T_e6820" class="do-not-create-environment cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th id="T_e6820_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Coefficient</th>
+<th id="T_e6820_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Std. error</th>
+<th id="T_e6820_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">z</th>
+<th id="T_e6820_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">p-value</th>
+<th id="T_e6820_level0_col4" class="col_heading level0 col4" data-quarto-table-cell-role="th">95% CI</th>
+<th id="T_e6820_level0_col5" class="col_heading level0 col5" data-quarto-table-cell-role="th"></th>
+</tr>
+<tr class="even">
+<th class="index_name level0" data-quarto-table-cell-role="th">Predictor</th>
+<th class="blank col0" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col1" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col2" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col3" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col4" data-quarto-table-cell-role="th">&nbsp;</th>
+<th class="blank col5" data-quarto-table-cell-role="th">&nbsp;</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th id="T_e6820_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">intercept</th>
+<td id="T_e6820_row0_col0" class="data row0 col0">-0.5089</td>
+<td id="T_e6820_row0_col1" class="data row0 col1">0.1832</td>
+<td id="T_e6820_row0_col2" class="data row0 col2">-2.78</td>
+<td id="T_e6820_row0_col3" class="data row0 col3">0.0055</td>
+<td id="T_e6820_row0_col4" class="data row0 col4">[-0.868, -0.150]</td>
+<td id="T_e6820_row0_col5" class="data row0 col5">**</td>
+</tr>
+<tr class="even">
+<th id="T_e6820_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">age</th>
+<td id="T_e6820_row1_col0" class="data row1 col0">+0.1486</td>
+<td id="T_e6820_row1_col1" class="data row1 col1">0.0139</td>
+<td id="T_e6820_row1_col2" class="data row1 col2">+10.72</td>
+<td id="T_e6820_row1_col3" class="data row1 col3">0.0000</td>
+<td id="T_e6820_row1_col4" class="data row1 col4">[+0.121, +0.176]</td>
+<td id="T_e6820_row1_col5" class="data row1 col5">***</td>
+</tr>
+<tr class="odd">
+<th id="T_e6820_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">age_sq</th>
+<td id="T_e6820_row2_col0" class="data row2 col0">-0.0030</td>
+<td id="T_e6820_row2_col1" class="data row2 col1">0.0003</td>
+<td id="T_e6820_row2_col2" class="data row2 col2">-11.51</td>
+<td id="T_e6820_row2_col3" class="data row2 col3">0.0000</td>
+<td id="T_e6820_row2_col4" class="data row2 col4">[-0.003, -0.002]</td>
+<td id="T_e6820_row2_col5" class="data row2 col5">***</td>
+</tr>
+<tr class="even">
+<th id="T_e6820_level0_row3" class="row_heading level0 row3" data-quarto-table-cell-role="th">iscustomer</th>
+<td id="T_e6820_row3_col0" class="data row3 col0">+0.2076</td>
+<td id="T_e6820_row3_col1" class="data row3 col1">0.0309</td>
+<td id="T_e6820_row3_col2" class="data row3 col2">+6.72</td>
+<td id="T_e6820_row3_col3" class="data row3 col3">0.0000</td>
+<td id="T_e6820_row3_col4" class="data row3 col4">[+0.147, +0.268]</td>
+<td id="T_e6820_row3_col5" class="data row3 col5">***</td>
+</tr>
+<tr class="odd">
+<th id="T_e6820_level0_row4" class="row_heading level0 row4" data-quarto-table-cell-role="th">region_Northeast</th>
+<td id="T_e6820_row4_col0" class="data row4 col0">+0.0292</td>
+<td id="T_e6820_row4_col1" class="data row4 col1">0.0436</td>
+<td id="T_e6820_row4_col2" class="data row4 col2">+0.67</td>
+<td id="T_e6820_row4_col3" class="data row4 col3">0.5037</td>
+<td id="T_e6820_row4_col4" class="data row4 col4">[-0.056, +0.115]</td>
+<td id="T_e6820_row4_col5" class="data row4 col5"></td>
+</tr>
+<tr class="even">
+<th id="T_e6820_level0_row5" class="row_heading level0 row5" data-quarto-table-cell-role="th">region_Northwest</th>
+<td id="T_e6820_row5_col0" class="data row5 col0">-0.0176</td>
+<td id="T_e6820_row5_col1" class="data row5 col1">0.0538</td>
+<td id="T_e6820_row5_col2" class="data row5 col2">-0.33</td>
+<td id="T_e6820_row5_col3" class="data row5 col3">0.7438</td>
+<td id="T_e6820_row5_col4" class="data row5 col4">[-0.123, +0.088]</td>
+<td id="T_e6820_row5_col5" class="data row5 col5"></td>
+</tr>
+<tr class="odd">
+<th id="T_e6820_level0_row6" class="row_heading level0 row6" data-quarto-table-cell-role="th">region_South</th>
+<td id="T_e6820_row6_col0" class="data row6 col0">+0.0566</td>
+<td id="T_e6820_row6_col1" class="data row6 col1">0.0527</td>
+<td id="T_e6820_row6_col2" class="data row6 col2">+1.07</td>
+<td id="T_e6820_row6_col3" class="data row6 col3">0.2828</td>
+<td id="T_e6820_row6_col4" class="data row6 col4">[-0.047, +0.160]</td>
+<td id="T_e6820_row6_col5" class="data row6 col5"></td>
+</tr>
+<tr class="even">
+<th id="T_e6820_level0_row7" class="row_heading level0 row7" data-quarto-table-cell-role="th">region_Southwest</th>
+<td id="T_e6820_row7_col0" class="data row7 col0">+0.0506</td>
+<td id="T_e6820_row7_col1" class="data row7 col1">0.0472</td>
+<td id="T_e6820_row7_col2" class="data row7 col2">+1.07</td>
+<td id="T_e6820_row7_col3" class="data row7 col3">0.2839</td>
+<td id="T_e6820_row7_col4" class="data row7 col4">[-0.042, +0.143]</td>
+<td id="T_e6820_row7_col5" class="data row7 col5"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>Significance codes: <code>***</code> p &lt; 0.001, <code>**</code> p &lt; 0.01, <code>*</code> p &lt; 0.05, <code>.</code> p &lt; 0.10.</p>
+</section>
+<section id="sanity-check-statsmodels-glm" class="level3">
+<h3 class="anchored" data-anchor-id="sanity-check-statsmodels-glm">Sanity check: <code>statsmodels</code> GLM</h3>
+<p>If we have written the likelihood correctly, fitting the same model with <code>statsmodels.GLM</code> (<code>family = Poisson()</code>) should reproduce the coefficients to high precision. Standard errors may differ by a hair because <code>statsmodels</code> uses its own internally computed information matrix.</p>
+<div id="cell-glm-fit" class="cell" data-execution_count="16">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>glm <span class="op">=</span> sm.GLM(Y, X, family<span class="op">=</span>sm.families.Poisson()).fit()</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>compare <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"From-scratch β̂"</span>: beta_hat,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GLM β̂"</span>:          glm.params,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"From-scratch SE"</span>: se_hat,</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GLM SE"</span>:          glm.bse,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>}, index<span class="op">=</span>feature_names).<span class="bu">round</span>(<span class="dv">5</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>compare.index.name <span class="op">=</span> <span class="st">"Predictor"</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>compare</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="glm-fit" class="cell-output cell-output-display" data-execution_count="16">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">From-scratch β̂</th>
+<th data-quarto-table-cell-role="th">GLM β̂</th>
+<th data-quarto-table-cell-role="th">From-scratch SE</th>
+<th data-quarto-table-cell-role="th">GLM SE</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">Predictor</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">intercept</th>
+<td>-0.50892</td>
+<td>-0.50892</td>
+<td>0.18318</td>
+<td>0.18318</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">age</th>
+<td>0.14862</td>
+<td>0.14862</td>
+<td>0.01387</td>
+<td>0.01387</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">age_sq</th>
+<td>-0.00297</td>
+<td>-0.00297</td>
+<td>0.00026</td>
+<td>0.00026</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">iscustomer</th>
+<td>0.20759</td>
+<td>0.20759</td>
+<td>0.03090</td>
+<td>0.03090</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">region_Northeast</th>
+<td>0.02917</td>
+<td>0.02917</td>
+<td>0.04363</td>
+<td>0.04363</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">region_Northwest</th>
+<td>-0.01757</td>
+<td>-0.01757</td>
+<td>0.05378</td>
+<td>0.05378</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">region_South</th>
+<td>0.05656</td>
+<td>0.05656</td>
+<td>0.05266</td>
+<td>0.05266</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">region_Southwest</th>
+<td>0.05058</td>
+<td>0.05058</td>
+<td>0.04720</td>
+<td>0.04720</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The agreement is essentially perfect — coefficients match out to several decimal places and standard errors track each other closely. This is the usual cross-check after implementing an MLE from scratch: get the closed-form gradient right, and your optimizer should produce the same numbers as a mature statistical package.</p>
+</section>
+<section id="interpretation" class="level3">
+<h3 class="anchored" data-anchor-id="interpretation">Interpretation</h3>
+<p>Reading down the coefficient table:</p>
+<ul>
+<li><p><strong>Age</strong> has a positive coefficient (+0.149) and <strong>age²</strong> has a negative coefficient (−0.003), both highly significant. Together they describe an <strong>inverted-U</strong> relationship: patenting picks up as a firm matures, peaks somewhere in middle age, then slowly tapers. Solving <span class="math inline">\(\frac{d}{d \text{age}}(\beta_1 \text{age} + \beta_2 \text{age}^2) = 0\)</span> implies the peak is near <span class="math inline">\(-\beta_1 / (2\beta_2) \approx\)</span> <strong>25.0</strong> years. That’s plausible — old enough to have built an R&amp;D pipeline, not so old that the firm has stopped innovating aggressively.</p></li>
+<li><p><strong>Region</strong> coefficients are all small and statistically indistinguishable from zero <strong>once we control for age and customer status</strong>. The 5-region pattern we saw in the raw data — customers concentrated in the Northeast — does not survive as a <em>direct</em> effect on patenting; in this dataset, region matters mainly as a confounder for who chooses Blueprinty.</p></li>
+<li><p><strong><code>iscustomer</code></strong> has a coefficient of <strong>+0.208</strong> with a standard error of about 0.031 — a z-statistic above 6 and a p-value indistinguishable from zero at standard cutoffs. Because the model is multiplicative on <span class="math inline">\(\lambda\)</span>, this coefficient says that, holding age and region fixed, customers’ expected patent count is multiplied by <span class="math inline">\(\exp(0.208) \approx\)</span> <strong>1.231</strong> — roughly a <strong>23% higher rate</strong> of patents per firm.</p></li>
+</ul>
+<p>The sign is what marketing was hoping for; the magnitude is large enough to matter; and the precision is tight enough that it is unlikely to be sampling noise. Whether it really <em>is</em> the software is a different question, which we take up next.</p>
+</section>
+</section>
+<section id="the-effect-of-blueprintys-software" class="level2">
+<h2 class="anchored" data-anchor-id="the-effect-of-blueprintys-software">The Effect of Blueprinty’s Software</h2>
+<p>The coefficient <span class="math inline">\(\hat\beta_{\text{iscustomer}} = 0.208\)</span> is not “additional patents per customer” — that’s an additive idea, and the Poisson model is multiplicative on the rate. To turn the coefficient into something the marketing team can actually quote, the standard move is a <strong>counterfactual prediction</strong>: we ask the model, for each firm in the data, “what would I predict if this firm were <em>not</em> a customer? What if it <em>were</em>?” — then average the difference.</p>
+<div id="counterfactual" class="cell" data-execution_count="17">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>ic_idx <span class="op">=</span> feature_names.index(<span class="st">"iscustomer"</span>)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>X0 <span class="op">=</span> X.copy()<span class="op">;</span> X0[:, ic_idx] <span class="op">=</span> <span class="dv">0</span>    <span class="co"># everyone "made" a non-customer</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>X1 <span class="op">=</span> X.copy()<span class="op">;</span> X1[:, ic_idx] <span class="op">=</span> <span class="dv">1</span>    <span class="co"># everyone "made" a customer</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>y0_hat <span class="op">=</span> np.exp(X0 <span class="op">@</span> beta_hat)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>y1_hat <span class="op">=</span> np.exp(X1 <span class="op">@</span> beta_hat)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>ate     <span class="op">=</span> (y1_hat <span class="op">-</span> y0_hat).mean()</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>pct     <span class="op">=</span> (y1_hat.mean() <span class="op">/</span> y0_hat.mean() <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">100</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell" data-execution_count="18">
+<div id="tbl-cf" class="cell quarto-float quarto-figure quarto-figure-center anchored" data-execution_count="18">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl quarto-uncaptioned" id="tbl-cf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2
+</figcaption>
+<div aria-describedby="tbl-cf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output cell-output-display" data-execution_count="18">
+<div>
+
+
+<table class="dataframe do-not-create-environment caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">Quantity</th>
+<th data-quarto-table-cell-role="th">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>Average predicted patents — everyone as non-cu...</td>
+<td>3.436</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>Average predicted patents — everyone as customer</td>
+<td>4.229</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>Average treatment effect (ŷ₁ − ŷ₀)</td>
+<td>+0.793 patents over 5 years</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>Percent increase (ŷ₁ / ŷ₀ − 1)</td>
+<td>+23.07 %</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div id="cell-fig-cf" class="cell" data-execution_count="19">
+<div class="cell-output cell-output-display">
+<div id="fig-cf" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-cf-output-1.png" width="978" height="483" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: Predicted patents over five years for each firm, under the two counterfactuals. The vertical lines are the group means; the rightward shift from grey to blue is the average treatment effect.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Averaged over all 1,500 firms, switching every firm’s status from “not a customer” to “customer” raises predicted patents by about <strong>0.79 patents over five years</strong>, or about <strong>23%</strong> more than the non-customer baseline. That is the number the model lets us write down.</p>
+<section id="what-this-does-and-doesnt-establish" class="level3">
+<h3 class="anchored" data-anchor-id="what-this-does-and-doesnt-establish">What this does — and doesn’t — establish</h3>
+<p>This is the careful paragraph. The analysis says: <em>among the firms in this sample, after controlling for age, age², and region, being a Blueprinty customer is associated with a 23% higher Poisson rate of patent awards.</em> That is statistically robust and meaningfully sized.</p>
+<p>What it cannot say is that <strong>the software caused</strong> those patents. The crucial sentence from the introduction still applies: customers are not randomly assigned. We have controlled for the firm characteristics in the dataset, but the dataset is small — four predictors plus four region dummies. The kinds of variables we cannot see, but that plausibly drive both adoption <em>and</em> patenting, are exactly the kinds of variables that bias an observational comparison:</p>
+<ul>
+<li>firms with stronger in-house R&amp;D teams may be both more aggressive patent filers <em>and</em> more likely to invest in specialized CAD software,</li>
+<li>firms with patent attorneys on retainer may file more applications <em>and</em> hear about Blueprinty through their attorney’s network,</li>
+<li>a firm in a high-growth phase may be hiring, filing, <em>and</em> upgrading its toolchain at the same time.</li>
+</ul>
+<p>Any of these would show up as an <code>iscustomer</code> effect even if Blueprinty’s software were doing nothing. The 23% number is therefore best read as <strong>evidence consistent with Blueprinty’s claim</strong> — not a clean estimate of its causal impact. A randomized rollout, a difference-in-differences design around new customers, or a regression-discontinuity at a price threshold would be the next analytic step. With the data we have, this is as far as the regression can honestly take us.</p>
+
+
+<!-- -->
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+    const viewSource = window.document.getElementById('quarto-view-source') ||
+                       window.document.getElementById('quarto-code-tools-source');
+    if (viewSource) {
+      const sourceUrl = viewSource.getAttribute("data-quarto-source-url");
+      viewSource.addEventListener("click", function(e) {
+        if (sourceUrl) {
+          // rstudio viewer pane
+          if (/\bcapabilities=\b/.test(window.location)) {
+            window.open(sourceUrl);
+          } else {
+            window.location.href = sourceUrl;
+          }
+        } else {
+          const modal = new bootstrap.Modal(document.getElementById('quarto-embedded-source-code-modal'));
+          modal.show();
+        }
+        return false;
+      });
+    }
+    function toggleCodeHandler(show) {
+      return function(e) {
+        const detailsSrc = window.document.querySelectorAll(".cell > details > .sourceCode");
+        for (let i=0; i<detailsSrc.length; i++) {
+          const details = detailsSrc[i].parentElement;
+          if (show) {
+            details.open = true;
+          } else {
+            details.removeAttribute("open");
+          }
+        }
+        const cellCodeDivs = window.document.querySelectorAll(".cell > .sourceCode");
+        const fromCls = show ? "hidden" : "unhidden";
+        const toCls = show ? "unhidden" : "hidden";
+        for (let i=0; i<cellCodeDivs.length; i++) {
+          const codeDiv = cellCodeDivs[i];
+          if (codeDiv.classList.contains(fromCls)) {
+            codeDiv.classList.remove(fromCls);
+            codeDiv.classList.add(toCls);
+          } 
+        }
+        return false;
+      }
+    }
+    const hideAllCode = window.document.getElementById("quarto-hide-all-code");
+    if (hideAllCode) {
+      hideAllCode.addEventListener("click", toggleCodeHandler(false));
+    }
+    const showAllCode = window.document.getElementById("quarto-show-all-code");
+    if (showAllCode) {
+      showAllCode.addEventListener("click", toggleCodeHandler(true));
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Poisson Regression and Maximum Likelihood Estimation"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "A Case Study of Blueprinty's Software and Patent Awards"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="an">author:</span><span class="co"> "Xu Ha"</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> today</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="an">format:</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">  html:</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">    toc: true</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">    toc-depth: 2</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="co">    code-fold: false</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="co">    code-tools: true</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">    fig-width: 8</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co">    fig-height: 5</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co">    theme: cosmo</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="co">    df-print: paged</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="an">execute:</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co">  warning: false</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="co">  message: false</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.ticker <span class="im">as</span> mtick</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy <span class="im">import</span> optimize</span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.special <span class="im">import</span> gammaln</span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.stats <span class="im">import</span> norm</span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.api <span class="im">as</span> sm</span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a><span class="co"># Visual style — a single palette used throughout</span></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a>PALETTE <span class="op">=</span> {</span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a>    <span class="st">"noncust"</span>:  <span class="st">"#9aa0a6"</span>,   <span class="co"># warm grey</span></span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>    <span class="st">"cust"</span>:     <span class="st">"#1f6feb"</span>,   <span class="co"># Blueprinty blue</span></span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>    <span class="st">"accent"</span>:   <span class="st">"#d97706"</span>,   <span class="co"># amber</span></span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ink"</span>:      <span class="st">"#1f2937"</span>,</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>    <span class="st">"grid"</span>:     <span class="st">"#e5e7eb"</span>,</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a>plt.rcParams.update({</span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a>    <span class="st">"figure.dpi"</span>: <span class="dv">110</span>,</span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a>    <span class="st">"savefig.dpi"</span>: <span class="dv">110</span>,</span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.spines.top"</span>: <span class="va">False</span>,</span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.spines.right"</span>: <span class="va">False</span>,</span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.edgecolor"</span>: <span class="st">"#374151"</span>,</span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.labelcolor"</span>: <span class="st">"#374151"</span>,</span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.titlesize"</span>: <span class="dv">12</span>,</span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.titleweight"</span>: <span class="st">"bold"</span>,</span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a>    <span class="st">"axes.titlepad"</span>: <span class="dv">12</span>,</span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a>    <span class="st">"xtick.color"</span>: <span class="st">"#4b5563"</span>,</span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a>    <span class="st">"ytick.color"</span>: <span class="st">"#4b5563"</span>,</span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a>    <span class="st">"font.family"</span>: <span class="st">"DejaVu Sans"</span>,</span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a>    <span class="st">"grid.color"</span>: PALETTE[<span class="st">"grid"</span>],</span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a>    <span class="st">"grid.linewidth"</span>: <span class="fl">0.8</span>,</span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a><span class="fu">## Introduction</span></span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">Blueprinty</span><span class="co">](https://example.com)</span> is a small software firm that sells a single product: a Computer-Aided-Design (CAD) tool tailored specifically to the quirks of US Patent and Trademark Office submissions. Their pitch to engineering firms is simple — *use our software, and more of your patent applications will be approved.* The marketing team would like to put numbers behind that claim.</span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a>The cleanest way to evaluate the claim would be a within-firm comparison: take each firm's success rate **before** adopting Blueprinty, compare it to the rate **after**, and average across firms. No such longitudinal dataset exists. What Blueprinty does have is a cross-section of **1,500 mature engineering firms**, including:</span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>the number of patents each firm was awarded in the last 5 years,</span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>the firm's age (in years since incorporation),</span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>its US region, and</span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>whether it is currently a Blueprinty customer.</span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a>This kind of observational data lets us *describe* differences between Blueprinty's customers and everyone else — but turning a difference into a causal claim is tricky. Blueprinty's customers are not randomly assigned: they self-select into the product. If customers happen to be older, or concentrated in patent-heavy regions, then a raw difference in average patent counts will confound "the effect of the software" with "the kind of firms that buy the software." Most of this post is about taking that confounding seriously.</span>
+<span id="cb10-75"><a href="#cb10-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-76"><a href="#cb10-76" aria-hidden="true" tabindex="-1"></a>The plan is to fit a **Poisson regression** by **maximum likelihood**, first by hand and then sanity-checked against <span class="in">`statsmodels`</span>, so we can read the customer effect off the model while holding age and region fixed. We will work through the math, code each step from scratch, and end with a counterfactual exercise that translates the regression coefficient into a number Blueprinty's marketing team might actually want to quote.</span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a><span class="fu">## Exploring the Data</span></span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a>Before any modeling, a look at the raw shape of the data.</span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: load-data</span></span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.read_csv(<span class="st">"blueprinty.csv"</span>)</span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a>df.head()</span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-92"><a href="#cb10-92" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-93"><a href="#cb10-93" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: summary-counts</span></span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a>n_total <span class="op">=</span> <span class="bu">len</span>(df)</span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a>n_cust <span class="op">=</span> <span class="bu">int</span>(df[<span class="st">"iscustomer"</span>].<span class="bu">sum</span>())</span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a>n_non <span class="op">=</span> n_total <span class="op">-</span> n_cust</span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-100"><a href="#cb10-100" aria-hidden="true" tabindex="-1"></a>The dataset contains **`{python} n_total`** firms, of which **`{python} n_cust`** (≈ `{python} f"{n_cust/n_total:.0%}"`) are Blueprinty customers and **`{python} n_non`** are not.</span>
+<span id="cb10-101"><a href="#cb10-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a><span class="fu">### Patent counts by customer status</span></span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-106"><a href="#cb10-106" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-patents-hist</span></span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Distribution of patents over the last five years, split by customer status. The customer distribution sits visibly to the right."</span></span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">4</span>), sharex<span class="op">=</span><span class="va">True</span>, sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a>bins <span class="op">=</span> np.arange(<span class="op">-</span><span class="fl">0.5</span>, df[<span class="st">"patents"</span>].<span class="bu">max</span>() <span class="op">+</span> <span class="fl">1.5</span>, <span class="dv">1</span>)</span>
+<span id="cb10-113"><a href="#cb10-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-114"><a href="#cb10-114" aria-hidden="true" tabindex="-1"></a>groups <span class="op">=</span> [</span>
+<span id="cb10-115"><a href="#cb10-115" aria-hidden="true" tabindex="-1"></a>    (axes[<span class="dv">0</span>], <span class="dv">0</span>, <span class="st">"Non-customers"</span>, PALETTE[<span class="st">"noncust"</span>]),</span>
+<span id="cb10-116"><a href="#cb10-116" aria-hidden="true" tabindex="-1"></a>    (axes[<span class="dv">1</span>], <span class="dv">1</span>, <span class="st">"Customers"</span>,     PALETTE[<span class="st">"cust"</span>]),</span>
+<span id="cb10-117"><a href="#cb10-117" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb10-118"><a href="#cb10-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-119"><a href="#cb10-119" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, val, label, color <span class="kw">in</span> groups:</span>
+<span id="cb10-120"><a href="#cb10-120" aria-hidden="true" tabindex="-1"></a>    sub <span class="op">=</span> df.loc[df[<span class="st">"iscustomer"</span>] <span class="op">==</span> val, <span class="st">"patents"</span>]</span>
+<span id="cb10-121"><a href="#cb10-121" aria-hidden="true" tabindex="-1"></a>    ax.hist(sub, bins<span class="op">=</span>bins, color<span class="op">=</span>color, edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.7</span>)</span>
+<span id="cb10-122"><a href="#cb10-122" aria-hidden="true" tabindex="-1"></a>    ax.axvline(sub.mean(), color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], linewidth<span class="op">=</span><span class="dv">2</span>, linestyle<span class="op">=</span><span class="st">"--"</span>)</span>
+<span id="cb10-123"><a href="#cb10-123" aria-hidden="true" tabindex="-1"></a>    ax.text(sub.mean() <span class="op">+</span> <span class="fl">0.25</span>, ax.get_ylim()[<span class="dv">1</span>] <span class="op">*</span> <span class="fl">0.92</span> <span class="cf">if</span> <span class="va">False</span> <span class="cf">else</span> <span class="dv">200</span>,</span>
+<span id="cb10-124"><a href="#cb10-124" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"mean = </span><span class="sc">{</span>sub<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">"</span>,</span>
+<span id="cb10-125"><a href="#cb10-125" aria-hidden="true" tabindex="-1"></a>            color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], fontsize<span class="op">=</span><span class="dv">10</span>, fontweight<span class="op">=</span><span class="st">"bold"</span>)</span>
+<span id="cb10-126"><a href="#cb10-126" aria-hidden="true" tabindex="-1"></a>    ax.set_title(<span class="ss">f"</span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">  (n = </span><span class="sc">{</span><span class="bu">len</span>(sub)<span class="sc">:,}</span><span class="ss">)"</span>)</span>
+<span id="cb10-127"><a href="#cb10-127" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"Patents awarded in the last 5 years"</span>)</span>
+<span id="cb10-128"><a href="#cb10-128" aria-hidden="true" tabindex="-1"></a>    ax.grid(axis<span class="op">=</span><span class="st">"y"</span>, alpha<span class="op">=</span><span class="fl">0.6</span>)</span>
+<span id="cb10-129"><a href="#cb10-129" aria-hidden="true" tabindex="-1"></a>    ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb10-130"><a href="#cb10-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-131"><a href="#cb10-131" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_ylabel(<span class="st">"Number of firms"</span>)</span>
+<span id="cb10-132"><a href="#cb10-132" aria-hidden="true" tabindex="-1"></a>fig.suptitle(<span class="st">"Patent counts: customers shift right"</span>, y<span class="op">=</span><span class="fl">1.02</span>, fontsize<span class="op">=</span><span class="dv">13</span>, fontweight<span class="op">=</span><span class="st">"bold"</span>)</span>
+<span id="cb10-133"><a href="#cb10-133" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-134"><a href="#cb10-134" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb10-135"><a href="#cb10-135" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-136"><a href="#cb10-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-139"><a href="#cb10-139" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-140"><a href="#cb10-140" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-141"><a href="#cb10-141" aria-hidden="true" tabindex="-1"></a>mean_table <span class="op">=</span> (</span>
+<span id="cb10-142"><a href="#cb10-142" aria-hidden="true" tabindex="-1"></a>    df.groupby(<span class="st">"iscustomer"</span>)[<span class="st">"patents"</span>]</span>
+<span id="cb10-143"><a href="#cb10-143" aria-hidden="true" tabindex="-1"></a>      .agg([<span class="st">"count"</span>, <span class="st">"mean"</span>, <span class="st">"std"</span>])</span>
+<span id="cb10-144"><a href="#cb10-144" aria-hidden="true" tabindex="-1"></a>      .rename(index<span class="op">=</span>{<span class="dv">0</span>: <span class="st">"Non-customer"</span>, <span class="dv">1</span>: <span class="st">"Customer"</span>})</span>
+<span id="cb10-145"><a href="#cb10-145" aria-hidden="true" tabindex="-1"></a>      .rename(columns<span class="op">=</span>{<span class="st">"count"</span>: <span class="st">"n"</span>, <span class="st">"mean"</span>: <span class="st">"Mean patents"</span>, <span class="st">"std"</span>: <span class="st">"SD"</span>})</span>
+<span id="cb10-146"><a href="#cb10-146" aria-hidden="true" tabindex="-1"></a>      .<span class="bu">round</span>(<span class="dv">3</span>)</span>
+<span id="cb10-147"><a href="#cb10-147" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-148"><a href="#cb10-148" aria-hidden="true" tabindex="-1"></a>mean_table</span>
+<span id="cb10-149"><a href="#cb10-149" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-150"><a href="#cb10-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-151"><a href="#cb10-151" aria-hidden="true" tabindex="-1"></a>Customers average **`{python} f"{df.loc[df.iscustomer==1, 'patents'].mean():.2f}"`** patents over five years versus **`{python} f"{df.loc[df.iscustomer==0, 'patents'].mean():.2f}"`** for non-customers — a raw difference of about **`{python} f"{df.loc[df.iscustomer==1, 'patents'].mean() - df.loc[df.iscustomer==0, 'patents'].mean():.2f}"`** patents. The distributions overlap heavily, but the customer distribution is visibly shifted right and has a longer upper tail. This is what marketing wants to point at. The next two checks ask whether something other than the software might be driving this.</span>
+<span id="cb10-152"><a href="#cb10-152" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-153"><a href="#cb10-153" aria-hidden="true" tabindex="-1"></a><span class="fu">### Region</span></span>
+<span id="cb10-154"><a href="#cb10-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-157"><a href="#cb10-157" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-158"><a href="#cb10-158" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-159"><a href="#cb10-159" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-region</span></span>
+<span id="cb10-160"><a href="#cb10-160" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Regional composition of customers vs. non-customers. Customers are heavily concentrated in the Northeast."</span></span>
+<span id="cb10-161"><a href="#cb10-161" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-162"><a href="#cb10-162" aria-hidden="true" tabindex="-1"></a>region_order <span class="op">=</span> [<span class="st">"Northeast"</span>, <span class="st">"Midwest"</span>, <span class="st">"South"</span>, <span class="st">"Southwest"</span>, <span class="st">"Northwest"</span>]</span>
+<span id="cb10-163"><a href="#cb10-163" aria-hidden="true" tabindex="-1"></a>region_share <span class="op">=</span> (</span>
+<span id="cb10-164"><a href="#cb10-164" aria-hidden="true" tabindex="-1"></a>    pd.crosstab(df[<span class="st">"region"</span>], df[<span class="st">"iscustomer"</span>], normalize<span class="op">=</span><span class="st">"columns"</span>)</span>
+<span id="cb10-165"><a href="#cb10-165" aria-hidden="true" tabindex="-1"></a>      .reindex(region_order)</span>
+<span id="cb10-166"><a href="#cb10-166" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-167"><a href="#cb10-167" aria-hidden="true" tabindex="-1"></a>region_share.columns <span class="op">=</span> [<span class="st">"Non-customer"</span>, <span class="st">"Customer"</span>]</span>
+<span id="cb10-168"><a href="#cb10-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-169"><a href="#cb10-169" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.arange(<span class="bu">len</span>(region_order))</span>
+<span id="cb10-170"><a href="#cb10-170" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> <span class="fl">0.38</span></span>
+<span id="cb10-171"><a href="#cb10-171" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.2</span>))</span>
+<span id="cb10-172"><a href="#cb10-172" aria-hidden="true" tabindex="-1"></a>ax.bar(x <span class="op">-</span> w<span class="op">/</span><span class="dv">2</span>, region_share[<span class="st">"Non-customer"</span>], width<span class="op">=</span>w,</span>
+<span id="cb10-173"><a href="#cb10-173" aria-hidden="true" tabindex="-1"></a>       label<span class="op">=</span><span class="st">"Non-customers"</span>, color<span class="op">=</span>PALETTE[<span class="st">"noncust"</span>], edgecolor<span class="op">=</span><span class="st">"white"</span>)</span>
+<span id="cb10-174"><a href="#cb10-174" aria-hidden="true" tabindex="-1"></a>ax.bar(x <span class="op">+</span> w<span class="op">/</span><span class="dv">2</span>, region_share[<span class="st">"Customer"</span>], width<span class="op">=</span>w,</span>
+<span id="cb10-175"><a href="#cb10-175" aria-hidden="true" tabindex="-1"></a>       label<span class="op">=</span><span class="st">"Customers"</span>, color<span class="op">=</span>PALETTE[<span class="st">"cust"</span>], edgecolor<span class="op">=</span><span class="st">"white"</span>)</span>
+<span id="cb10-176"><a href="#cb10-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-177"><a href="#cb10-177" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(x)<span class="op">;</span> ax.set_xticklabels(region_order)</span>
+<span id="cb10-178"><a href="#cb10-178" aria-hidden="true" tabindex="-1"></a>ax.yaxis.set_major_formatter(mtick.PercentFormatter(<span class="fl">1.0</span>))</span>
+<span id="cb10-179"><a href="#cb10-179" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Share within group"</span>)</span>
+<span id="cb10-180"><a href="#cb10-180" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Where are customers located?"</span>)</span>
+<span id="cb10-181"><a href="#cb10-181" aria-hidden="true" tabindex="-1"></a>ax.grid(axis<span class="op">=</span><span class="st">"y"</span>, alpha<span class="op">=</span><span class="fl">0.6</span>)<span class="op">;</span> ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb10-182"><a href="#cb10-182" aria-hidden="true" tabindex="-1"></a>ax.legend(frameon<span class="op">=</span><span class="va">False</span>, loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb10-183"><a href="#cb10-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-184"><a href="#cb10-184" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, (nc, c) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(region_share[<span class="st">"Non-customer"</span>], region_share[<span class="st">"Customer"</span>])):</span>
+<span id="cb10-185"><a href="#cb10-185" aria-hidden="true" tabindex="-1"></a>    ax.text(i <span class="op">-</span> w<span class="op">/</span><span class="dv">2</span>, nc <span class="op">+</span> <span class="fl">0.01</span>, <span class="ss">f"</span><span class="sc">{</span>nc<span class="sc">:.0%}</span><span class="ss">"</span>, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">9</span>, color<span class="op">=</span><span class="st">"#4b5563"</span>)</span>
+<span id="cb10-186"><a href="#cb10-186" aria-hidden="true" tabindex="-1"></a>    ax.text(i <span class="op">+</span> w<span class="op">/</span><span class="dv">2</span>, c <span class="op">+</span> <span class="fl">0.01</span>,  <span class="ss">f"</span><span class="sc">{</span>c<span class="sc">:.0%}</span><span class="ss">"</span>,  ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">9</span>, color<span class="op">=</span>PALETTE[<span class="st">"cust"</span>], fontweight<span class="op">=</span><span class="st">"bold"</span>)</span>
+<span id="cb10-187"><a href="#cb10-187" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-188"><a href="#cb10-188" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb10-189"><a href="#cb10-189" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-190"><a href="#cb10-190" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-191"><a href="#cb10-191" aria-hidden="true" tabindex="-1"></a>The regional pattern is dramatic. Roughly **68%** of customers are in the **Northeast**, compared to only about **27%** of non-customers. If the Northeast happens to be a more patent-prolific region for unrelated reasons — denser academic clusters, more biotech, whatever — then "customers patent more" might really be "Northeastern firms patent more." We will need region in the regression.</span>
+<span id="cb10-192"><a href="#cb10-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-193"><a href="#cb10-193" aria-hidden="true" tabindex="-1"></a><span class="fu">### Firm age</span></span>
+<span id="cb10-194"><a href="#cb10-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-197"><a href="#cb10-197" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-198"><a href="#cb10-198" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-199"><a href="#cb10-199" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-age</span></span>
+<span id="cb10-200"><a href="#cb10-200" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Age distributions are quite similar; customers are slightly older on average."</span></span>
+<span id="cb10-201"><a href="#cb10-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-202"><a href="#cb10-202" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.2</span>))</span>
+<span id="cb10-203"><a href="#cb10-203" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> val, color, label <span class="kw">in</span> [(<span class="dv">0</span>, PALETTE[<span class="st">"noncust"</span>], <span class="st">"Non-customers"</span>),</span>
+<span id="cb10-204"><a href="#cb10-204" aria-hidden="true" tabindex="-1"></a>                          (<span class="dv">1</span>, PALETTE[<span class="st">"cust"</span>],    <span class="st">"Customers"</span>)]:</span>
+<span id="cb10-205"><a href="#cb10-205" aria-hidden="true" tabindex="-1"></a>    sub <span class="op">=</span> df.loc[df[<span class="st">"iscustomer"</span>] <span class="op">==</span> val, <span class="st">"age"</span>]</span>
+<span id="cb10-206"><a href="#cb10-206" aria-hidden="true" tabindex="-1"></a>    ax.hist(sub, bins<span class="op">=</span>np.arange(<span class="dv">0</span>, <span class="dv">55</span>, <span class="fl">2.5</span>),</span>
+<span id="cb10-207"><a href="#cb10-207" aria-hidden="true" tabindex="-1"></a>            alpha<span class="op">=</span><span class="fl">0.65</span>, color<span class="op">=</span>color, edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.7</span>, label<span class="op">=</span>label)</span>
+<span id="cb10-208"><a href="#cb10-208" aria-hidden="true" tabindex="-1"></a>    ax.axvline(sub.mean(), color<span class="op">=</span>color, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="fl">1.8</span>)</span>
+<span id="cb10-209"><a href="#cb10-209" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-210"><a href="#cb10-210" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Firm age (years since incorporation)"</span>)</span>
+<span id="cb10-211"><a href="#cb10-211" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Number of firms"</span>)</span>
+<span id="cb10-212"><a href="#cb10-212" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Customers are only slightly older than non-customers"</span>)</span>
+<span id="cb10-213"><a href="#cb10-213" aria-hidden="true" tabindex="-1"></a>ax.grid(axis<span class="op">=</span><span class="st">"y"</span>, alpha<span class="op">=</span><span class="fl">0.6</span>)<span class="op">;</span> ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb10-214"><a href="#cb10-214" aria-hidden="true" tabindex="-1"></a>ax.legend(frameon<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb10-215"><a href="#cb10-215" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-216"><a href="#cb10-216" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb10-217"><a href="#cb10-217" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-218"><a href="#cb10-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-221"><a href="#cb10-221" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-222"><a href="#cb10-222" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-223"><a href="#cb10-223" aria-hidden="true" tabindex="-1"></a>age_table <span class="op">=</span> (</span>
+<span id="cb10-224"><a href="#cb10-224" aria-hidden="true" tabindex="-1"></a>    df.groupby(<span class="st">"iscustomer"</span>)[<span class="st">"age"</span>]</span>
+<span id="cb10-225"><a href="#cb10-225" aria-hidden="true" tabindex="-1"></a>      .agg([<span class="st">"mean"</span>, <span class="st">"std"</span>, <span class="st">"median"</span>])</span>
+<span id="cb10-226"><a href="#cb10-226" aria-hidden="true" tabindex="-1"></a>      .rename(index<span class="op">=</span>{<span class="dv">0</span>: <span class="st">"Non-customer"</span>, <span class="dv">1</span>: <span class="st">"Customer"</span>})</span>
+<span id="cb10-227"><a href="#cb10-227" aria-hidden="true" tabindex="-1"></a>      .<span class="bu">round</span>(<span class="dv">2</span>)</span>
+<span id="cb10-228"><a href="#cb10-228" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-229"><a href="#cb10-229" aria-hidden="true" tabindex="-1"></a>age_table</span>
+<span id="cb10-230"><a href="#cb10-230" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-231"><a href="#cb10-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-232"><a href="#cb10-232" aria-hidden="true" tabindex="-1"></a>The age distributions are not identical — customers are on average about a year older — but they overlap heavily. Age is a milder confounder than region, but still worth controlling, especially because the relationship between firm age and patenting is plausibly **non-linear**: young firms have ramped up, very old firms may have plateaued or shifted to lower-volume work. We will let the model see both <span class="in">`age`</span> and <span class="in">`age²`</span>.</span>
+<span id="cb10-233"><a href="#cb10-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-234"><a href="#cb10-234" aria-hidden="true" tabindex="-1"></a><span class="fu">## A Simple Poisson Model via Maximum Likelihood</span></span>
+<span id="cb10-235"><a href="#cb10-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-236"><a href="#cb10-236" aria-hidden="true" tabindex="-1"></a>Patent counts are non-negative integers — most firms have a handful, a few have none, a few have many. A Normal model is the wrong tool: it permits negative and fractional values, and it forces a fixed variance. The natural starting point for a count outcome is the **Poisson distribution**, which lives on $<span class="sc">\{</span>0, 1, 2, \dots<span class="sc">\}</span>$ and has the convenient property that its mean equals its variance.</span>
+<span id="cb10-237"><a href="#cb10-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-238"><a href="#cb10-238" aria-hidden="true" tabindex="-1"></a><span class="fu">### Likelihood</span></span>
+<span id="cb10-239"><a href="#cb10-239" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-240"><a href="#cb10-240" aria-hidden="true" tabindex="-1"></a>If $Y_i \sim \text{Poisson}(\lambda)$ independently for $i = 1, \dots, n$, the PMF is</span>
+<span id="cb10-241"><a href="#cb10-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-242"><a href="#cb10-242" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-243"><a href="#cb10-243" aria-hidden="true" tabindex="-1"></a>f(Y_i \mid \lambda) \;=\; \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}.</span>
+<span id="cb10-244"><a href="#cb10-244" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-245"><a href="#cb10-245" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-246"><a href="#cb10-246" aria-hidden="true" tabindex="-1"></a>Under the iid assumption the joint likelihood is the product:</span>
+<span id="cb10-247"><a href="#cb10-247" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-248"><a href="#cb10-248" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-249"><a href="#cb10-249" aria-hidden="true" tabindex="-1"></a>L(\lambda \mid Y_1, \dots, Y_n) \;=\; \prod_{i=1}^{n} \frac{e^{-\lambda}\, \lambda^{Y_i}}{Y_i!}</span>
+<span id="cb10-250"><a href="#cb10-250" aria-hidden="true" tabindex="-1"></a>\;=\; \frac{e^{-n\lambda}\, \lambda^{\sum_i Y_i}}{\prod_i Y_i!}.</span>
+<span id="cb10-251"><a href="#cb10-251" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-252"><a href="#cb10-252" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-253"><a href="#cb10-253" aria-hidden="true" tabindex="-1"></a>Products are awkward to maximize, so we take logs and turn it into a sum:</span>
+<span id="cb10-254"><a href="#cb10-254" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-255"><a href="#cb10-255" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-256"><a href="#cb10-256" aria-hidden="true" tabindex="-1"></a>\ell(\lambda) \;=\; \log L \;=\; -n\lambda \;+\; \Bigl(\sum_{i=1}^{n} Y_i\Bigr) \log \lambda \;-\; \sum_{i=1}^{n} \log Y_i!.</span>
+<span id="cb10-257"><a href="#cb10-257" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-258"><a href="#cb10-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-259"><a href="#cb10-259" aria-hidden="true" tabindex="-1"></a>The last term doesn't depend on $\lambda$, so it doesn't affect the MLE — but we'll keep it in the code to report a real log-likelihood value.</span>
+<span id="cb10-260"><a href="#cb10-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-261"><a href="#cb10-261" aria-hidden="true" tabindex="-1"></a>A quick analytic derivation confirms what we will see numerically. Differentiate with respect to $\lambda$, set to zero:</span>
+<span id="cb10-262"><a href="#cb10-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-263"><a href="#cb10-263" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-264"><a href="#cb10-264" aria-hidden="true" tabindex="-1"></a>\frac{d\ell}{d\lambda} \;=\; -n \;+\; \frac{\sum_i Y_i}{\lambda} \;=\; 0</span>
+<span id="cb10-265"><a href="#cb10-265" aria-hidden="true" tabindex="-1"></a>\quad\Longrightarrow\quad</span>
+<span id="cb10-266"><a href="#cb10-266" aria-hidden="true" tabindex="-1"></a>\hat{\lambda}_{\text{MLE}} \;=\; \frac{1}{n}\sum_{i=1}^n Y_i \;=\; \bar Y.</span>
+<span id="cb10-267"><a href="#cb10-267" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-268"><a href="#cb10-268" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-269"><a href="#cb10-269" aria-hidden="true" tabindex="-1"></a>So the MLE is just the sample mean — which "feels right," because $E<span class="co">[</span><span class="ot">Y</span><span class="co">]</span> = \lambda$ for a Poisson.</span>
+<span id="cb10-270"><a href="#cb10-270" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-271"><a href="#cb10-271" aria-hidden="true" tabindex="-1"></a><span class="fu">### Coding the log-likelihood</span></span>
+<span id="cb10-272"><a href="#cb10-272" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-275"><a href="#cb10-275" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-276"><a href="#cb10-276" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: simple-ll</span></span>
+<span id="cb10-277"><a href="#cb10-277" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_loglikelihood(lam, Y):</span>
+<span id="cb10-278"><a href="#cb10-278" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Log-likelihood of an iid Poisson sample with rate `lam`."""</span></span>
+<span id="cb10-279"><a href="#cb10-279" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.<span class="bu">any</span>(np.asarray(lam) <span class="op">&lt;=</span> <span class="dv">0</span>):</span>
+<span id="cb10-280"><a href="#cb10-280" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb10-281"><a href="#cb10-281" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(Y <span class="op">*</span> np.log(lam) <span class="op">-</span> lam <span class="op">-</span> gammaln(Y <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb10-282"><a href="#cb10-282" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-283"><a href="#cb10-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-284"><a href="#cb10-284" aria-hidden="true" tabindex="-1"></a><span class="fu">### What does the log-likelihood look like?</span></span>
+<span id="cb10-285"><a href="#cb10-285" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-288"><a href="#cb10-288" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-289"><a href="#cb10-289" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-290"><a href="#cb10-290" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-ll</span></span>
+<span id="cb10-291"><a href="#cb10-291" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Log-likelihood of the patent data as a function of λ. The peak — where the curve flattens — is the MLE."</span></span>
+<span id="cb10-292"><a href="#cb10-292" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-293"><a href="#cb10-293" aria-hidden="true" tabindex="-1"></a>Y <span class="op">=</span> df[<span class="st">"patents"</span>].values</span>
+<span id="cb10-294"><a href="#cb10-294" aria-hidden="true" tabindex="-1"></a>lam_grid <span class="op">=</span> np.linspace(<span class="fl">0.5</span>, <span class="fl">8.0</span>, <span class="dv">300</span>)</span>
+<span id="cb10-295"><a href="#cb10-295" aria-hidden="true" tabindex="-1"></a>ll_vals <span class="op">=</span> np.array([poisson_loglikelihood(l, Y) <span class="cf">for</span> l <span class="kw">in</span> lam_grid])</span>
+<span id="cb10-296"><a href="#cb10-296" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-297"><a href="#cb10-297" aria-hidden="true" tabindex="-1"></a>mle <span class="op">=</span> Y.mean()</span>
+<span id="cb10-298"><a href="#cb10-298" aria-hidden="true" tabindex="-1"></a>ll_at_mle <span class="op">=</span> poisson_loglikelihood(mle, Y)</span>
+<span id="cb10-299"><a href="#cb10-299" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-300"><a href="#cb10-300" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.5</span>))</span>
+<span id="cb10-301"><a href="#cb10-301" aria-hidden="true" tabindex="-1"></a>ax.plot(lam_grid, ll_vals, color<span class="op">=</span>PALETTE[<span class="st">"cust"</span>], linewidth<span class="op">=</span><span class="fl">2.4</span>)</span>
+<span id="cb10-302"><a href="#cb10-302" aria-hidden="true" tabindex="-1"></a>ax.axvline(mle, color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="fl">1.8</span>)</span>
+<span id="cb10-303"><a href="#cb10-303" aria-hidden="true" tabindex="-1"></a>ax.scatter([mle], [ll_at_mle], color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], zorder<span class="op">=</span><span class="dv">5</span>, s<span class="op">=</span><span class="dv">60</span>)</span>
+<span id="cb10-304"><a href="#cb10-304" aria-hidden="true" tabindex="-1"></a>ax.annotate(<span class="ss">f"  MLE ≈ </span><span class="sc">{</span>mle<span class="sc">:.3f}</span><span class="ch">\n</span><span class="ss">  ℓ(λ̂) ≈ </span><span class="sc">{</span>ll_at_mle<span class="sc">:,.1f}</span><span class="ss">"</span>,</span>
+<span id="cb10-305"><a href="#cb10-305" aria-hidden="true" tabindex="-1"></a>            xy<span class="op">=</span>(mle, ll_at_mle), xytext<span class="op">=</span>(mle <span class="op">+</span> <span class="fl">0.6</span>, ll_at_mle <span class="op">-</span> <span class="dv">700</span>),</span>
+<span id="cb10-306"><a href="#cb10-306" aria-hidden="true" tabindex="-1"></a>            fontsize<span class="op">=</span><span class="dv">10</span>, color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], fontweight<span class="op">=</span><span class="st">"bold"</span>)</span>
+<span id="cb10-307"><a href="#cb10-307" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"λ (Poisson rate)"</span>)</span>
+<span id="cb10-308"><a href="#cb10-308" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"log-likelihood"</span>)</span>
+<span id="cb10-309"><a href="#cb10-309" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Log-likelihood curve — single λ, no covariates"</span>)</span>
+<span id="cb10-310"><a href="#cb10-310" aria-hidden="true" tabindex="-1"></a>ax.grid(alpha<span class="op">=</span><span class="fl">0.5</span>)<span class="op">;</span> ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb10-311"><a href="#cb10-311" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-312"><a href="#cb10-312" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb10-313"><a href="#cb10-313" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-314"><a href="#cb10-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-315"><a href="#cb10-315" aria-hidden="true" tabindex="-1"></a>You read the MLE off the curve by finding the **highest point**: the value of $\lambda$ at which the log-likelihood peaks. The shape is concave and smooth, which is why an optimizer can find the peak reliably.</span>
+<span id="cb10-316"><a href="#cb10-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-317"><a href="#cb10-317" aria-hidden="true" tabindex="-1"></a><span class="fu">### Numerical MLE</span></span>
+<span id="cb10-318"><a href="#cb10-318" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-321"><a href="#cb10-321" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-322"><a href="#cb10-322" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: simple-mle</span></span>
+<span id="cb10-323"><a href="#cb10-323" aria-hidden="true" tabindex="-1"></a>neg_ll <span class="op">=</span> <span class="kw">lambda</span> lam, Y: <span class="op">-</span>poisson_loglikelihood(lam[<span class="dv">0</span>], Y)</span>
+<span id="cb10-324"><a href="#cb10-324" aria-hidden="true" tabindex="-1"></a>res <span class="op">=</span> optimize.minimize(neg_ll, x0<span class="op">=</span>[<span class="fl">1.0</span>], args<span class="op">=</span>(Y,), method<span class="op">=</span><span class="st">"Nelder-Mead"</span>)</span>
+<span id="cb10-325"><a href="#cb10-325" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-326"><a href="#cb10-326" aria-hidden="true" tabindex="-1"></a>lambda_hat_mle <span class="op">=</span> res.x[<span class="dv">0</span>]</span>
+<span id="cb10-327"><a href="#cb10-327" aria-hidden="true" tabindex="-1"></a>ybar <span class="op">=</span> Y.mean()</span>
+<span id="cb10-328"><a href="#cb10-328" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-329"><a href="#cb10-329" aria-hidden="true" tabindex="-1"></a>pd.DataFrame({</span>
+<span id="cb10-330"><a href="#cb10-330" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Quantity"</span>: [<span class="st">"Numerical MLE  λ̂"</span>, <span class="st">"Sample mean  Ȳ"</span>, <span class="st">"Difference"</span>],</span>
+<span id="cb10-331"><a href="#cb10-331" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>:    [<span class="ss">f"</span><span class="sc">{</span>lambda_hat_mle<span class="sc">:.6f}</span><span class="ss">"</span>, <span class="ss">f"</span><span class="sc">{</span>ybar<span class="sc">:.6f}</span><span class="ss">"</span>,</span>
+<span id="cb10-332"><a href="#cb10-332" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f"</span><span class="sc">{</span><span class="bu">abs</span>(lambda_hat_mle <span class="op">-</span> ybar)<span class="sc">:.2e}</span><span class="ss">"</span>],</span>
+<span id="cb10-333"><a href="#cb10-333" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-334"><a href="#cb10-334" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-335"><a href="#cb10-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-336"><a href="#cb10-336" aria-hidden="true" tabindex="-1"></a>The numerical optimizer lands on the same number as the sample mean, up to numerical precision. This is exactly what the algebra predicted: for a single-parameter Poisson, $\hat\lambda_{\text{MLE}} = \bar Y$ is not just a rule of thumb — it is the analytic solution to the score equation, and any reasonable optimizer must find it.</span>
+<span id="cb10-337"><a href="#cb10-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-338"><a href="#cb10-338" aria-hidden="true" tabindex="-1"></a><span class="fu">## Poisson Regression</span></span>
+<span id="cb10-339"><a href="#cb10-339" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-340"><a href="#cb10-340" aria-hidden="true" tabindex="-1"></a>A single $\lambda$ for every firm assumes every firm patents at the same rate. We don't believe that — we already saw that customers and non-customers, and different regions, look different. The natural extension is to let each firm have its own rate $\lambda_i$ that depends on its characteristics:</span>
+<span id="cb10-341"><a href="#cb10-341" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-342"><a href="#cb10-342" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-343"><a href="#cb10-343" aria-hidden="true" tabindex="-1"></a>Y_i \sim \text{Poisson}(\lambda_i), \qquad \lambda_i \;=\; \exp(X_i' \beta).</span>
+<span id="cb10-344"><a href="#cb10-344" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-345"><a href="#cb10-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-346"><a href="#cb10-346" aria-hidden="true" tabindex="-1"></a>Two things to notice about this specification:</span>
+<span id="cb10-347"><a href="#cb10-347" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-348"><a href="#cb10-348" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Why exponentiate?** $\lambda_i$ must be a positive number — it's a Poisson rate — but $X_i' \beta$ is a linear combination that can return anything in $(-\infty, +\infty)$. The exponential is the standard *inverse link* for Poisson regression: it maps the real line to the positive reals and gives coefficients a clean **multiplicative** interpretation. A one-unit change in a predictor multiplies the expected count by $e^{\beta}$.</span>
+<span id="cb10-349"><a href="#cb10-349" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-350"><a href="#cb10-350" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Substitute $\lambda_i$ into the log-likelihood.** The Poisson log-likelihood becomes:</span>
+<span id="cb10-351"><a href="#cb10-351" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-352"><a href="#cb10-352" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-353"><a href="#cb10-353" aria-hidden="true" tabindex="-1"></a>\ell(\beta) \;=\; \sum_{i=1}^{n} \bigl<span class="co">[</span><span class="ot">\, Y_i\, X_i'\beta \;-\; \exp(X_i'\beta) \;-\; \log Y_i! \,\bigr</span><span class="co">]</span>.</span>
+<span id="cb10-354"><a href="#cb10-354" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb10-355"><a href="#cb10-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-356"><a href="#cb10-356" aria-hidden="true" tabindex="-1"></a>This is what we maximize over $\beta$.</span>
+<span id="cb10-357"><a href="#cb10-357" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-358"><a href="#cb10-358" aria-hidden="true" tabindex="-1"></a><span class="fu">### Design matrix</span></span>
+<span id="cb10-359"><a href="#cb10-359" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-360"><a href="#cb10-360" aria-hidden="true" tabindex="-1"></a>The design matrix has an intercept, <span class="in">`age`</span> and <span class="in">`age²`</span> (because the age–patent relationship is unlikely to be perfectly linear), the <span class="in">`iscustomer`</span> indicator, and dummies for four of the five regions. **We drop one region** (the <span class="in">`Midwest`</span> here) because including all five would be perfectly collinear with the intercept — every firm belongs to exactly one region, so the five region dummies sum to a column of ones, which is what the intercept already represents. The dropped region becomes the implicit baseline; the remaining four coefficients are read as differences from that baseline.</span>
+<span id="cb10-361"><a href="#cb10-361" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-364"><a href="#cb10-364" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-365"><a href="#cb10-365" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: design-matrix</span></span>
+<span id="cb10-366"><a href="#cb10-366" aria-hidden="true" tabindex="-1"></a>X_design <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb10-367"><a href="#cb10-367" aria-hidden="true" tabindex="-1"></a>    <span class="st">"intercept"</span>:  <span class="fl">1.0</span>,</span>
+<span id="cb10-368"><a href="#cb10-368" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age"</span>:        df[<span class="st">"age"</span>],</span>
+<span id="cb10-369"><a href="#cb10-369" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age_sq"</span>:     df[<span class="st">"age"</span>] <span class="op">**</span> <span class="dv">2</span>,</span>
+<span id="cb10-370"><a href="#cb10-370" aria-hidden="true" tabindex="-1"></a>    <span class="st">"iscustomer"</span>: df[<span class="st">"iscustomer"</span>].astype(<span class="bu">float</span>),</span>
+<span id="cb10-371"><a href="#cb10-371" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-372"><a href="#cb10-372" aria-hidden="true" tabindex="-1"></a>region_dummies <span class="op">=</span> pd.get_dummies(df[<span class="st">"region"</span>], prefix<span class="op">=</span><span class="st">"region"</span>, drop_first<span class="op">=</span><span class="va">True</span>).astype(<span class="bu">float</span>)</span>
+<span id="cb10-373"><a href="#cb10-373" aria-hidden="true" tabindex="-1"></a>X_design <span class="op">=</span> pd.concat([X_design, region_dummies], axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-374"><a href="#cb10-374" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> X_design.values</span>
+<span id="cb10-375"><a href="#cb10-375" aria-hidden="true" tabindex="-1"></a>feature_names <span class="op">=</span> <span class="bu">list</span>(X_design.columns)</span>
+<span id="cb10-376"><a href="#cb10-376" aria-hidden="true" tabindex="-1"></a>feature_names</span>
+<span id="cb10-377"><a href="#cb10-377" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-378"><a href="#cb10-378" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-379"><a href="#cb10-379" aria-hidden="true" tabindex="-1"></a><span class="fu">### Log-likelihood for the regression model</span></span>
+<span id="cb10-380"><a href="#cb10-380" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-383"><a href="#cb10-383" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-384"><a href="#cb10-384" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: reg-ll</span></span>
+<span id="cb10-385"><a href="#cb10-385" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_regression_loglikelihood(beta, Y, X):</span>
+<span id="cb10-386"><a href="#cb10-386" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Poisson regression log-likelihood with log link."""</span></span>
+<span id="cb10-387"><a href="#cb10-387" aria-hidden="true" tabindex="-1"></a>    eta <span class="op">=</span> np.clip(X <span class="op">@</span> beta, <span class="op">-</span><span class="dv">30</span>, <span class="dv">30</span>)        <span class="co"># numerical guardrail</span></span>
+<span id="cb10-388"><a href="#cb10-388" aria-hidden="true" tabindex="-1"></a>    lam <span class="op">=</span> np.exp(eta)</span>
+<span id="cb10-389"><a href="#cb10-389" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.<span class="bu">sum</span>(Y <span class="op">*</span> eta <span class="op">-</span> lam <span class="op">-</span> gammaln(Y <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb10-390"><a href="#cb10-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-391"><a href="#cb10-391" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> poisson_regression_score(beta, Y, X):</span>
+<span id="cb10-392"><a href="#cb10-392" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Gradient of the log-likelihood — used to speed up the optimizer."""</span></span>
+<span id="cb10-393"><a href="#cb10-393" aria-hidden="true" tabindex="-1"></a>    eta <span class="op">=</span> np.clip(X <span class="op">@</span> beta, <span class="op">-</span><span class="dv">30</span>, <span class="dv">30</span>)</span>
+<span id="cb10-394"><a href="#cb10-394" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X.T <span class="op">@</span> (Y <span class="op">-</span> np.exp(eta))</span>
+<span id="cb10-395"><a href="#cb10-395" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-396"><a href="#cb10-396" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-397"><a href="#cb10-397" aria-hidden="true" tabindex="-1"></a><span class="fu">### MLE by numerical optimization</span></span>
+<span id="cb10-398"><a href="#cb10-398" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-401"><a href="#cb10-401" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-402"><a href="#cb10-402" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: reg-mle</span></span>
+<span id="cb10-403"><a href="#cb10-403" aria-hidden="true" tabindex="-1"></a>beta_init <span class="op">=</span> np.zeros(X.shape[<span class="dv">1</span>])</span>
+<span id="cb10-404"><a href="#cb10-404" aria-hidden="true" tabindex="-1"></a>beta_init[<span class="dv">0</span>] <span class="op">=</span> np.log(Y.mean())             <span class="co"># warm start at the intercept-only MLE</span></span>
+<span id="cb10-405"><a href="#cb10-405" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-406"><a href="#cb10-406" aria-hidden="true" tabindex="-1"></a>neg_ll <span class="op">=</span> <span class="kw">lambda</span> b: <span class="op">-</span>poisson_regression_loglikelihood(b, Y, X)</span>
+<span id="cb10-407"><a href="#cb10-407" aria-hidden="true" tabindex="-1"></a>neg_score <span class="op">=</span> <span class="kw">lambda</span> b: <span class="op">-</span>poisson_regression_score(b, Y, X)</span>
+<span id="cb10-408"><a href="#cb10-408" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-409"><a href="#cb10-409" aria-hidden="true" tabindex="-1"></a>opt <span class="op">=</span> optimize.minimize(neg_ll, beta_init, jac<span class="op">=</span>neg_score, method<span class="op">=</span><span class="st">"BFGS"</span>)</span>
+<span id="cb10-410"><a href="#cb10-410" aria-hidden="true" tabindex="-1"></a>beta_hat <span class="op">=</span> opt.x</span>
+<span id="cb10-411"><a href="#cb10-411" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-412"><a href="#cb10-412" aria-hidden="true" tabindex="-1"></a><span class="co"># Standard errors from the analytic Hessian of the Poisson log-likelihood:</span></span>
+<span id="cb10-413"><a href="#cb10-413" aria-hidden="true" tabindex="-1"></a><span class="co"># H(β) = -Σ exp(x'β) x x' = -X' diag(λ̂) X.</span></span>
+<span id="cb10-414"><a href="#cb10-414" aria-hidden="true" tabindex="-1"></a><span class="co"># The information matrix is X' diag(λ̂) X, and Var(β̂) = (X' diag(λ̂) X)^(-1).</span></span>
+<span id="cb10-415"><a href="#cb10-415" aria-hidden="true" tabindex="-1"></a>lam_hat <span class="op">=</span> np.exp(X <span class="op">@</span> beta_hat)</span>
+<span id="cb10-416"><a href="#cb10-416" aria-hidden="true" tabindex="-1"></a>info <span class="op">=</span> X.T <span class="op">@</span> (X <span class="op">*</span> lam_hat[:, <span class="va">None</span>])</span>
+<span id="cb10-417"><a href="#cb10-417" aria-hidden="true" tabindex="-1"></a>cov_beta <span class="op">=</span> np.linalg.inv(info)</span>
+<span id="cb10-418"><a href="#cb10-418" aria-hidden="true" tabindex="-1"></a>se_hat   <span class="op">=</span> np.sqrt(np.diag(cov_beta))</span>
+<span id="cb10-419"><a href="#cb10-419" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-420"><a href="#cb10-420" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-423"><a href="#cb10-423" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-424"><a href="#cb10-424" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-425"><a href="#cb10-425" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-mle</span></span>
+<span id="cb10-426"><a href="#cb10-426" aria-hidden="true" tabindex="-1"></a>z   <span class="op">=</span> beta_hat <span class="op">/</span> se_hat</span>
+<span id="cb10-427"><a href="#cb10-427" aria-hidden="true" tabindex="-1"></a>pv  <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> norm.cdf(np.<span class="bu">abs</span>(z)))</span>
+<span id="cb10-428"><a href="#cb10-428" aria-hidden="true" tabindex="-1"></a>ci_lo <span class="op">=</span> beta_hat <span class="op">-</span> <span class="fl">1.96</span> <span class="op">*</span> se_hat</span>
+<span id="cb10-429"><a href="#cb10-429" aria-hidden="true" tabindex="-1"></a>ci_hi <span class="op">=</span> beta_hat <span class="op">+</span> <span class="fl">1.96</span> <span class="op">*</span> se_hat</span>
+<span id="cb10-430"><a href="#cb10-430" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-431"><a href="#cb10-431" aria-hidden="true" tabindex="-1"></a>stars <span class="op">=</span> np.where(pv <span class="op">&lt;</span> <span class="fl">0.001</span>, <span class="st">"***"</span>,</span>
+<span id="cb10-432"><a href="#cb10-432" aria-hidden="true" tabindex="-1"></a>         np.where(pv <span class="op">&lt;</span> <span class="fl">0.01</span>, <span class="st">"**"</span>,</span>
+<span id="cb10-433"><a href="#cb10-433" aria-hidden="true" tabindex="-1"></a>         np.where(pv <span class="op">&lt;</span> <span class="fl">0.05</span>, <span class="st">"*"</span>,</span>
+<span id="cb10-434"><a href="#cb10-434" aria-hidden="true" tabindex="-1"></a>         np.where(pv <span class="op">&lt;</span> <span class="fl">0.10</span>, <span class="st">"."</span>, <span class="st">""</span>))))</span>
+<span id="cb10-435"><a href="#cb10-435" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-436"><a href="#cb10-436" aria-hidden="true" tabindex="-1"></a>results_df <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb10-437"><a href="#cb10-437" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Coefficient"</span>:  [<span class="ss">f"</span><span class="sc">{</span>b<span class="sc">:+.4f}</span><span class="ss">"</span> <span class="cf">for</span> b <span class="kw">in</span> beta_hat],</span>
+<span id="cb10-438"><a href="#cb10-438" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Std. error"</span>:   [<span class="ss">f"</span><span class="sc">{</span>s<span class="sc">:.4f}</span><span class="ss">"</span>  <span class="cf">for</span> s <span class="kw">in</span> se_hat],</span>
+<span id="cb10-439"><a href="#cb10-439" aria-hidden="true" tabindex="-1"></a>    <span class="st">"z"</span>:            [<span class="ss">f"</span><span class="sc">{</span>zi<span class="sc">:+.2f}</span><span class="ss">"</span> <span class="cf">for</span> zi <span class="kw">in</span> z],</span>
+<span id="cb10-440"><a href="#cb10-440" aria-hidden="true" tabindex="-1"></a>    <span class="st">"p-value"</span>:      [<span class="ss">f"</span><span class="sc">{</span>p<span class="sc">:.4f}</span><span class="ss">"</span>  <span class="cf">for</span> p <span class="kw">in</span> pv],</span>
+<span id="cb10-441"><a href="#cb10-441" aria-hidden="true" tabindex="-1"></a>    <span class="st">"95% CI"</span>:       [<span class="ss">f"[</span><span class="sc">{</span>lo<span class="sc">:+.3f}</span><span class="ss">, </span><span class="sc">{</span>hi<span class="sc">:+.3f}</span><span class="ss">]"</span> <span class="cf">for</span> lo, hi <span class="kw">in</span> <span class="bu">zip</span>(ci_lo, ci_hi)],</span>
+<span id="cb10-442"><a href="#cb10-442" aria-hidden="true" tabindex="-1"></a>    <span class="st">""</span>:             stars,</span>
+<span id="cb10-443"><a href="#cb10-443" aria-hidden="true" tabindex="-1"></a>}, index<span class="op">=</span>feature_names)</span>
+<span id="cb10-444"><a href="#cb10-444" aria-hidden="true" tabindex="-1"></a>results_df.index.name <span class="op">=</span> <span class="st">"Predictor"</span></span>
+<span id="cb10-445"><a href="#cb10-445" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-446"><a href="#cb10-446" aria-hidden="true" tabindex="-1"></a><span class="co"># A bit of styling — bold the customer row and the intercept row separator.</span></span>
+<span id="cb10-447"><a href="#cb10-447" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> style_results(df):</span>
+<span id="cb10-448"><a href="#cb10-448" aria-hidden="true" tabindex="-1"></a>    sty <span class="op">=</span> (df.style</span>
+<span id="cb10-449"><a href="#cb10-449" aria-hidden="true" tabindex="-1"></a>             .set_table_styles([</span>
+<span id="cb10-450"><a href="#cb10-450" aria-hidden="true" tabindex="-1"></a>                 {<span class="st">"selector"</span>: <span class="st">"th"</span>, <span class="st">"props"</span>: <span class="st">"background-color:#1f6feb; color:white; font-weight:600; text-align:left; padding:6px 10px;"</span>},</span>
+<span id="cb10-451"><a href="#cb10-451" aria-hidden="true" tabindex="-1"></a>                 {<span class="st">"selector"</span>: <span class="st">"td"</span>, <span class="st">"props"</span>: <span class="st">"padding:6px 10px; border-bottom:1px solid #e5e7eb;"</span>},</span>
+<span id="cb10-452"><a href="#cb10-452" aria-hidden="true" tabindex="-1"></a>                 {<span class="st">"selector"</span>: <span class="st">"caption"</span>, <span class="st">"props"</span>: <span class="st">"caption-side:top; font-weight:700; color:#1f2937; padding-bottom:6px;"</span>},</span>
+<span id="cb10-453"><a href="#cb10-453" aria-hidden="true" tabindex="-1"></a>             ])</span>
+<span id="cb10-454"><a href="#cb10-454" aria-hidden="true" tabindex="-1"></a>             .set_caption(<span class="st">"MLE of Poisson regression (from-scratch implementation)"</span>)</span>
+<span id="cb10-455"><a href="#cb10-455" aria-hidden="true" tabindex="-1"></a>             .set_properties(<span class="op">**</span>{<span class="st">"font-size"</span>:<span class="st">"0.95em"</span>}))</span>
+<span id="cb10-456"><a href="#cb10-456" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sty</span>
+<span id="cb10-457"><a href="#cb10-457" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-458"><a href="#cb10-458" aria-hidden="true" tabindex="-1"></a>style_results(results_df)</span>
+<span id="cb10-459"><a href="#cb10-459" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-460"><a href="#cb10-460" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-461"><a href="#cb10-461" aria-hidden="true" tabindex="-1"></a>Significance codes: <span class="in">`***`</span> p &lt; 0.001, <span class="in">`**`</span> p &lt; 0.01, <span class="in">`*`</span> p &lt; 0.05, <span class="in">`.`</span> p &lt; 0.10.</span>
+<span id="cb10-462"><a href="#cb10-462" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-463"><a href="#cb10-463" aria-hidden="true" tabindex="-1"></a><span class="fu">### Sanity check: `statsmodels` GLM</span></span>
+<span id="cb10-464"><a href="#cb10-464" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-465"><a href="#cb10-465" aria-hidden="true" tabindex="-1"></a>If we have written the likelihood correctly, fitting the same model with <span class="in">`statsmodels.GLM`</span> (<span class="in">`family = Poisson()`</span>) should reproduce the coefficients to high precision. Standard errors may differ by a hair because <span class="in">`statsmodels`</span> uses its own internally computed information matrix.</span>
+<span id="cb10-466"><a href="#cb10-466" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-469"><a href="#cb10-469" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-470"><a href="#cb10-470" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: glm-fit</span></span>
+<span id="cb10-471"><a href="#cb10-471" aria-hidden="true" tabindex="-1"></a>glm <span class="op">=</span> sm.GLM(Y, X, family<span class="op">=</span>sm.families.Poisson()).fit()</span>
+<span id="cb10-472"><a href="#cb10-472" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-473"><a href="#cb10-473" aria-hidden="true" tabindex="-1"></a>compare <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb10-474"><a href="#cb10-474" aria-hidden="true" tabindex="-1"></a>    <span class="st">"From-scratch β̂"</span>: beta_hat,</span>
+<span id="cb10-475"><a href="#cb10-475" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GLM β̂"</span>:          glm.params,</span>
+<span id="cb10-476"><a href="#cb10-476" aria-hidden="true" tabindex="-1"></a>    <span class="st">"From-scratch SE"</span>: se_hat,</span>
+<span id="cb10-477"><a href="#cb10-477" aria-hidden="true" tabindex="-1"></a>    <span class="st">"GLM SE"</span>:          glm.bse,</span>
+<span id="cb10-478"><a href="#cb10-478" aria-hidden="true" tabindex="-1"></a>}, index<span class="op">=</span>feature_names).<span class="bu">round</span>(<span class="dv">5</span>)</span>
+<span id="cb10-479"><a href="#cb10-479" aria-hidden="true" tabindex="-1"></a>compare.index.name <span class="op">=</span> <span class="st">"Predictor"</span></span>
+<span id="cb10-480"><a href="#cb10-480" aria-hidden="true" tabindex="-1"></a>compare</span>
+<span id="cb10-481"><a href="#cb10-481" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-482"><a href="#cb10-482" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-483"><a href="#cb10-483" aria-hidden="true" tabindex="-1"></a>The agreement is essentially perfect — coefficients match out to several decimal places and standard errors track each other closely. This is the usual cross-check after implementing an MLE from scratch: get the closed-form gradient right, and your optimizer should produce the same numbers as a mature statistical package.</span>
+<span id="cb10-484"><a href="#cb10-484" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-485"><a href="#cb10-485" aria-hidden="true" tabindex="-1"></a><span class="fu">### Interpretation</span></span>
+<span id="cb10-486"><a href="#cb10-486" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-487"><a href="#cb10-487" aria-hidden="true" tabindex="-1"></a>Reading down the coefficient table:</span>
+<span id="cb10-488"><a href="#cb10-488" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-489"><a href="#cb10-489" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Age** has a positive coefficient (+0.149) and **age²** has a negative coefficient (−0.003), both highly significant. Together they describe an **inverted-U** relationship: patenting picks up as a firm matures, peaks somewhere in middle age, then slowly tapers. Solving $\frac{d}{d \text{age}}(\beta_1 \text{age} + \beta_2 \text{age}^2) = 0$ implies the peak is near $-\beta_1 / (2\beta_2) \approx$ **`{python} f"{-beta_hat[1] / (2*beta_hat[2]):.1f}"`** years. That's plausible — old enough to have built an R&amp;D pipeline, not so old that the firm has stopped innovating aggressively.</span>
+<span id="cb10-490"><a href="#cb10-490" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-491"><a href="#cb10-491" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Region** coefficients are all small and statistically indistinguishable from zero **once we control for age and customer status**. The 5-region pattern we saw in the raw data — customers concentrated in the Northeast — does not survive as a *direct* effect on patenting; in this dataset, region matters mainly as a confounder for who chooses Blueprinty.</span>
+<span id="cb10-492"><a href="#cb10-492" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-493"><a href="#cb10-493" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`iscustomer`** has a coefficient of **+0.208** with a standard error of about 0.031 — a z-statistic above 6 and a p-value indistinguishable from zero at standard cutoffs. Because the model is multiplicative on $\lambda$, this coefficient says that, holding age and region fixed, customers' expected patent count is multiplied by $\exp(0.208) \approx$ **`{python} f"{np.exp(beta_hat[feature_names.index('iscustomer')]):.3f}"`** — roughly a **23% higher rate** of patents per firm.</span>
+<span id="cb10-494"><a href="#cb10-494" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-495"><a href="#cb10-495" aria-hidden="true" tabindex="-1"></a>The sign is what marketing was hoping for; the magnitude is large enough to matter; and the precision is tight enough that it is unlikely to be sampling noise. Whether it really *is* the software is a different question, which we take up next.</span>
+<span id="cb10-496"><a href="#cb10-496" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-497"><a href="#cb10-497" aria-hidden="true" tabindex="-1"></a><span class="fu">## The Effect of Blueprinty's Software</span></span>
+<span id="cb10-498"><a href="#cb10-498" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-499"><a href="#cb10-499" aria-hidden="true" tabindex="-1"></a>The coefficient $\hat\beta_{\text{iscustomer}} = 0.208$ is not "additional patents per customer" — that's an additive idea, and the Poisson model is multiplicative on the rate. To turn the coefficient into something the marketing team can actually quote, the standard move is a **counterfactual prediction**: we ask the model, for each firm in the data, "what would I predict if this firm were *not* a customer? What if it *were*?" — then average the difference.</span>
+<span id="cb10-500"><a href="#cb10-500" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-503"><a href="#cb10-503" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-504"><a href="#cb10-504" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: counterfactual</span></span>
+<span id="cb10-505"><a href="#cb10-505" aria-hidden="true" tabindex="-1"></a>ic_idx <span class="op">=</span> feature_names.index(<span class="st">"iscustomer"</span>)</span>
+<span id="cb10-506"><a href="#cb10-506" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-507"><a href="#cb10-507" aria-hidden="true" tabindex="-1"></a>X0 <span class="op">=</span> X.copy()<span class="op">;</span> X0[:, ic_idx] <span class="op">=</span> <span class="dv">0</span>    <span class="co"># everyone "made" a non-customer</span></span>
+<span id="cb10-508"><a href="#cb10-508" aria-hidden="true" tabindex="-1"></a>X1 <span class="op">=</span> X.copy()<span class="op">;</span> X1[:, ic_idx] <span class="op">=</span> <span class="dv">1</span>    <span class="co"># everyone "made" a customer</span></span>
+<span id="cb10-509"><a href="#cb10-509" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-510"><a href="#cb10-510" aria-hidden="true" tabindex="-1"></a>y0_hat <span class="op">=</span> np.exp(X0 <span class="op">@</span> beta_hat)</span>
+<span id="cb10-511"><a href="#cb10-511" aria-hidden="true" tabindex="-1"></a>y1_hat <span class="op">=</span> np.exp(X1 <span class="op">@</span> beta_hat)</span>
+<span id="cb10-512"><a href="#cb10-512" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-513"><a href="#cb10-513" aria-hidden="true" tabindex="-1"></a>ate     <span class="op">=</span> (y1_hat <span class="op">-</span> y0_hat).mean()</span>
+<span id="cb10-514"><a href="#cb10-514" aria-hidden="true" tabindex="-1"></a>pct     <span class="op">=</span> (y1_hat.mean() <span class="op">/</span> y0_hat.mean() <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> <span class="dv">100</span></span>
+<span id="cb10-515"><a href="#cb10-515" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-516"><a href="#cb10-516" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-519"><a href="#cb10-519" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-520"><a href="#cb10-520" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-521"><a href="#cb10-521" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: tbl-cf</span></span>
+<span id="cb10-522"><a href="#cb10-522" aria-hidden="true" tabindex="-1"></a>cf_table <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb10-523"><a href="#cb10-523" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Quantity"</span>: [</span>
+<span id="cb10-524"><a href="#cb10-524" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Average predicted patents — everyone as non-customer"</span>,</span>
+<span id="cb10-525"><a href="#cb10-525" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Average predicted patents — everyone as customer"</span>,</span>
+<span id="cb10-526"><a href="#cb10-526" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Average treatment effect  (ŷ₁ − ŷ₀)"</span>,</span>
+<span id="cb10-527"><a href="#cb10-527" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Percent increase  (ŷ₁ / ŷ₀ − 1)"</span>,</span>
+<span id="cb10-528"><a href="#cb10-528" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb10-529"><a href="#cb10-529" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Value"</span>: [</span>
+<span id="cb10-530"><a href="#cb10-530" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>y0_hat<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>,</span>
+<span id="cb10-531"><a href="#cb10-531" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>y1_hat<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>,</span>
+<span id="cb10-532"><a href="#cb10-532" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>ate<span class="sc">:+.3f}</span><span class="ss">  patents over 5 years"</span>,</span>
+<span id="cb10-533"><a href="#cb10-533" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"</span><span class="sc">{</span>pct<span class="sc">:+.2f}</span><span class="ss"> %"</span>,</span>
+<span id="cb10-534"><a href="#cb10-534" aria-hidden="true" tabindex="-1"></a>    ],</span>
+<span id="cb10-535"><a href="#cb10-535" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb10-536"><a href="#cb10-536" aria-hidden="true" tabindex="-1"></a>cf_table</span>
+<span id="cb10-537"><a href="#cb10-537" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-538"><a href="#cb10-538" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-541"><a href="#cb10-541" aria-hidden="true" tabindex="-1"></a><span class="in">```{python}</span></span>
+<span id="cb10-542"><a href="#cb10-542" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: false</span></span>
+<span id="cb10-543"><a href="#cb10-543" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fig-cf</span></span>
+<span id="cb10-544"><a href="#cb10-544" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Predicted patents over five years for each firm, under the two counterfactuals. The vertical lines are the group means; the rightward shift from grey to blue is the average treatment effect."</span></span>
+<span id="cb10-545"><a href="#cb10-545" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-546"><a href="#cb10-546" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.5</span>))</span>
+<span id="cb10-547"><a href="#cb10-547" aria-hidden="true" tabindex="-1"></a>bins <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="bu">max</span>(y0_hat.<span class="bu">max</span>(), y1_hat.<span class="bu">max</span>()) <span class="op">+</span> <span class="dv">1</span>, <span class="dv">40</span>)</span>
+<span id="cb10-548"><a href="#cb10-548" aria-hidden="true" tabindex="-1"></a>ax.hist(y0_hat, bins<span class="op">=</span>bins, alpha<span class="op">=</span><span class="fl">0.7</span>, color<span class="op">=</span>PALETTE[<span class="st">"noncust"</span>],</span>
+<span id="cb10-549"><a href="#cb10-549" aria-hidden="true" tabindex="-1"></a>        edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.6</span>, label<span class="op">=</span><span class="st">"ŷ₀  (as non-customer)"</span>)</span>
+<span id="cb10-550"><a href="#cb10-550" aria-hidden="true" tabindex="-1"></a>ax.hist(y1_hat, bins<span class="op">=</span>bins, alpha<span class="op">=</span><span class="fl">0.7</span>, color<span class="op">=</span>PALETTE[<span class="st">"cust"</span>],</span>
+<span id="cb10-551"><a href="#cb10-551" aria-hidden="true" tabindex="-1"></a>        edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.6</span>, label<span class="op">=</span><span class="st">"ŷ₁  (as customer)"</span>)</span>
+<span id="cb10-552"><a href="#cb10-552" aria-hidden="true" tabindex="-1"></a>ax.axvline(y0_hat.mean(), color<span class="op">=</span>PALETTE[<span class="st">"noncust"</span>], linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb10-553"><a href="#cb10-553" aria-hidden="true" tabindex="-1"></a>ax.axvline(y1_hat.mean(), color<span class="op">=</span>PALETTE[<span class="st">"cust"</span>],   linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb10-554"><a href="#cb10-554" aria-hidden="true" tabindex="-1"></a>ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(y1_hat.mean(), <span class="dv">60</span>), xytext<span class="op">=</span>(y0_hat.mean(), <span class="dv">60</span>),</span>
+<span id="cb10-555"><a href="#cb10-555" aria-hidden="true" tabindex="-1"></a>            arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-&gt;"</span>, color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], lw<span class="op">=</span><span class="fl">2.2</span>))</span>
+<span id="cb10-556"><a href="#cb10-556" aria-hidden="true" tabindex="-1"></a>ax.text((y0_hat.mean() <span class="op">+</span> y1_hat.mean()) <span class="op">/</span> <span class="dv">2</span>, <span class="dv">75</span>,</span>
+<span id="cb10-557"><a href="#cb10-557" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"+</span><span class="sc">{</span>ate<span class="sc">:.2f}</span><span class="ss"> patents"</span>,</span>
+<span id="cb10-558"><a href="#cb10-558" aria-hidden="true" tabindex="-1"></a>        ha<span class="op">=</span><span class="st">"center"</span>, color<span class="op">=</span>PALETTE[<span class="st">"accent"</span>], fontweight<span class="op">=</span><span class="st">"bold"</span>, fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb10-559"><a href="#cb10-559" aria-hidden="true" tabindex="-1"></a>ax.set_xlabel(<span class="st">"Predicted patents over 5 years"</span>)</span>
+<span id="cb10-560"><a href="#cb10-560" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Number of firms"</span>)</span>
+<span id="cb10-561"><a href="#cb10-561" aria-hidden="true" tabindex="-1"></a>ax.set_title(<span class="st">"Counterfactual predictions: every firm, both ways"</span>)</span>
+<span id="cb10-562"><a href="#cb10-562" aria-hidden="true" tabindex="-1"></a>ax.legend(frameon<span class="op">=</span><span class="va">False</span>, loc<span class="op">=</span><span class="st">"upper right"</span>)</span>
+<span id="cb10-563"><a href="#cb10-563" aria-hidden="true" tabindex="-1"></a>ax.grid(alpha<span class="op">=</span><span class="fl">0.5</span>)<span class="op">;</span> ax.set_axisbelow(<span class="va">True</span>)</span>
+<span id="cb10-564"><a href="#cb10-564" aria-hidden="true" tabindex="-1"></a>plt.tight_layout()</span>
+<span id="cb10-565"><a href="#cb10-565" aria-hidden="true" tabindex="-1"></a>plt.show()</span>
+<span id="cb10-566"><a href="#cb10-566" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-567"><a href="#cb10-567" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-568"><a href="#cb10-568" aria-hidden="true" tabindex="-1"></a>Averaged over all 1,500 firms, switching every firm's status from "not a customer" to "customer" raises predicted patents by about **`{python} f"{ate:.2f}"` patents over five years**, or about **`{python} f"{pct:.0f}%"`** more than the non-customer baseline. That is the number the model lets us write down.</span>
+<span id="cb10-569"><a href="#cb10-569" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-570"><a href="#cb10-570" aria-hidden="true" tabindex="-1"></a><span class="fu">### What this does — and doesn't — establish</span></span>
+<span id="cb10-571"><a href="#cb10-571" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-572"><a href="#cb10-572" aria-hidden="true" tabindex="-1"></a>This is the careful paragraph. The analysis says: *among the firms in this sample, after controlling for age, age², and region, being a Blueprinty customer is associated with a 23% higher Poisson rate of patent awards.* That is statistically robust and meaningfully sized.</span>
+<span id="cb10-573"><a href="#cb10-573" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-574"><a href="#cb10-574" aria-hidden="true" tabindex="-1"></a>What it cannot say is that **the software caused** those patents. The crucial sentence from the introduction still applies: customers are not randomly assigned. We have controlled for the firm characteristics in the dataset, but the dataset is small — four predictors plus four region dummies. The kinds of variables we cannot see, but that plausibly drive both adoption *and* patenting, are exactly the kinds of variables that bias an observational comparison:</span>
+<span id="cb10-575"><a href="#cb10-575" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-576"><a href="#cb10-576" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>firms with stronger in-house R&amp;D teams may be both more aggressive patent filers *and* more likely to invest in specialized CAD software,</span>
+<span id="cb10-577"><a href="#cb10-577" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>firms with patent attorneys on retainer may file more applications *and* hear about Blueprinty through their attorney's network,</span>
+<span id="cb10-578"><a href="#cb10-578" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>a firm in a high-growth phase may be hiring, filing, *and* upgrading its toolchain at the same time.</span>
+<span id="cb10-579"><a href="#cb10-579" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-580"><a href="#cb10-580" aria-hidden="true" tabindex="-1"></a>Any of these would show up as an <span class="in">`iscustomer`</span> effect even if Blueprinty's software were doing nothing. The 23% number is therefore best read as **evidence consistent with Blueprinty's claim** — not a clean estimate of its causal impact. A randomized rollout, a difference-in-differences design around new customers, or a regression-discontinuity at a price threshold would be the next analytic step. With the data we have, this is as far as the regression can honestly take us.</span>
+</code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+</div></div></div></div></div>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
