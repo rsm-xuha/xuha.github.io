@@ -1,0 +1,893 @@
+---
+title: "MaxDiff Analysis of MSBA Class Preferences"
+subtitle: "Counts, MLE, and Bayesian estimation of the MNL model"
+author: "Xu Ha"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: false
+    code-tools: true
+    fig-width: 8
+    fig-height: 5
+    theme: cosmo
+    df-print: paged
+execute:
+  warning: false
+  message: false
+---
+
+```{python}
+#| echo: false
+#| label: setup
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+from scipy.optimize import minimize
+from scipy.special import logsumexp
+
+# Single consistent palette across all figures
+PALETTE = {
+    "counts": "#9aa0a6",   # grey
+    "mle":    "#1f6feb",   # blue
+    "bayes":  "#d97706",   # amber
+    "ink":    "#1f2937",
+    "grid":   "#e5e7eb",
+    "accent": "#dc2626",
+}
+
+plt.rcParams.update({
+    "figure.dpi": 110,
+    "savefig.dpi": 110,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.edgecolor": "#374151",
+    "axes.labelcolor": "#374151",
+    "axes.titlesize": 12,
+    "axes.titleweight": "bold",
+    "axes.titlepad": 10,
+    "xtick.color": "#4b5563",
+    "ytick.color": "#4b5563",
+    "font.family": "DejaVu Sans",
+    "grid.color": PALETTE["grid"],
+    "grid.linewidth": 0.8,
+})
+
+# Reproducible RNG for the MCMC section
+rng = np.random.default_rng(20260522)
+```
+
+## Introduction
+
+This post is the by-product of a 30-minute exercise our MSBA cohort did one afternoon: a **MaxDiff survey** asking each of us which of the ten core classes in the program we like best — and which we like least.
+
+**MaxDiff** (also called *Best-Worst Scaling*) is a survey methodology for measuring how strongly people prefer one thing over another. On each screen of the survey you see a small subset of items — here, 4 of the 10 classes — and you pick the *most-preferred* and *least-preferred* item from that subset. You do this on many screens, with the items shuffled each time, until the design has accumulated enough information about your ranking.
+
+Why MaxDiff and not a 1-to-10 rating scale? Two reasons. First, humans are reliably bad at calibrating numeric ratings: some people use the full scale, some compress everything into 7-to-9, and the noise in the rating itself can swamp the signal of preference. Second, MaxDiff forces a real trade-off. Saying "Marketing Analytics is a 9" tells you nothing about what you'd give up to take it; saying "Marketing Analytics over SQL when the screen has both" is a real choice with a real cost.
+
+The plan for this post is to estimate students' relative preference for each of the 10 MSBA classes using **three methods**, and to compare what each one says:
+
+1. A simple **counts analysis** — % of times an item was picked best, minus % of times picked worst.
+2. The **multinomial logit (MNL)** model fit by **maximum likelihood**.
+3. The same MNL model fit by **Bayesian methods** — a random-walk Metropolis-Hastings sampler I wrote from scratch.
+
+What I expect going in: the three methods should agree on the broad ranking — the class that's clearly the most popular will come out on top in all three. They will differ in *how* they quantify the strength of preference (counts give a crude score in $[-1, +1]$; MNL gives utilities and shares; Bayes adds full uncertainty over both), and they will likely disagree in the middle of the ranking, where small noise can flip the order of items that are genuinely close in preference.
+
+Writing the likelihood and the MCMC sampler by hand is deliberately the slow path. The point isn't speed — it's understanding what the soft-max is doing in the likelihood, and why a random walk in $\mathbb{R}^9$ eventually traces out the posterior.
+
+## The Data
+
+```{python}
+#| label: load-data
+raw = pd.read_csv("maxdiff_design_and_choices.csv")
+raw.columns = [c.replace("\ufeff", "").strip() for c in raw.columns]
+raw.head(10)
+```
+
+Each row is one *slot* on one *screen* (a "task") for one respondent. The column meanings:
+
+- `Record ID` — anonymized respondent identifier (one of 85).
+- `Task` — screen number within a respondent's survey (1–15).
+- `Position` — slot 1, 2, 3, or 4 on that screen.
+- `Item` — which of the classes (or, as we'll see, which special placeholder) appears in that slot.
+- `Response` — `1` for the *best*-pick, `-1` for the *worst*-pick, `0` for shown-but-not-picked.
+
+```{python}
+#| label: labels
+labels = pd.read_csv("maxdiff_item_labels.csv").iloc[:, :2]
+labels.columns = ["item", "label"]
+
+# Build a short label for plotting later: e.g. "MGTA 495 Marketing Analytics"
+def make_short(full):
+    # full label looks like: "MGTA 495 Marketing Analytics (Spring with Yavorsky)"
+    no_paren = full.split("(")[0].strip().rstrip(",")
+    return no_paren
+
+labels["short"] = labels["label"].apply(make_short)
+labels
+```
+
+### Two task formats in one file
+
+A first look at the raw data turned up something worth flagging up front: **not every "task" has the same structure**.
+
+```{python}
+#| label: task-shape-check
+shape_check = (
+    raw.groupby(["Record ID", "Task"])
+       .agg(n_items   = ("Item",     "count"),
+            n_best    = ("Response", lambda x: (x == 1).sum()),
+            n_worst   = ("Response", lambda x: (x == -1).sum()))
+       .groupby("Task")
+       .agg(typical_n_items = ("n_items", lambda x: x.mode().iat[0]),
+            tasks_with_worst = ("n_worst", lambda x: (x == 1).sum()),
+            total_tasks = ("n_items", "size"))
+)
+shape_check
+```
+
+Tasks **1 through 8** are the standard 4-item MaxDiff screens we expect: 4 items shown, one picked best, one picked worst. Tasks **9 through 15** are a different exercise — only 2 items on screen, a "best" pick but no "worst", and one of the two items is always `Item = 11`, a placeholder that doesn't appear in the label file. The Position-2 slot for tasks 9-15 is always item 11; the only thing that varies is the class shown in Position 1 and whether the respondent picks the class or the placeholder.
+
+That looks like a **forced-choice / dual-response follow-up** — useful for a different analysis, but not what the MNL model in this post is built for. For the rest of the analysis I keep only the 8 true MaxDiff tasks per respondent.
+
+```{python}
+#| label: filter-maxdiff
+md = raw.loc[raw["Task"] <= 8].copy()
+md["Item"] = md["Item"].astype(int)
+
+N = md["Record ID"].nunique()
+T_per = md.groupby("Record ID")["Task"].nunique().iloc[0]
+J_per_task = md.groupby(["Record ID", "Task"]).size().mode().iat[0]
+total_items = md["Item"].nunique()
+
+descriptives = pd.DataFrame({
+    "Quantity": ["Respondents  (N)", "Tasks per respondent  (T)",
+                 "Items per task  (J)", "Total items in study", "Total tasks"],
+    "Value":    [N, T_per, J_per_task, total_items, N * T_per],
+})
+descriptives
+```
+
+### Sanity check
+
+The model assumes that each task has exactly one best-pick, exactly one worst-pick, and two un-picked items. Worth confirming literally:
+
+```{python}
+#| label: sanity-check
+task_check = (
+    md.groupby(["Record ID", "Task"])
+      .agg(n_items = ("Item",     "size"),
+           n_best  = ("Response", lambda x: (x ==  1).sum()),
+           n_worst = ("Response", lambda x: (x == -1).sum()),
+           n_zero  = ("Response", lambda x: (x ==  0).sum()))
+)
+all_clean = ((task_check["n_items"] == 4) &
+             (task_check["n_best"]  == 1) &
+             (task_check["n_worst"] == 1) &
+             (task_check["n_zero"]  == 2)).all()
+print(f"All {len(task_check)} tasks have 4 items, 1 best, 1 worst, 2 zeros: {all_clean}")
+```
+
+### Exposure balance
+
+A MaxDiff design is "balanced" if every item is shown roughly the same number of times across the whole study. If item 9 appeared on 90% of screens and item 6 on 10%, downstream estimates would be dominated by sampling artifacts. Let's check:
+
+```{python}
+#| echo: false
+#| label: exposure
+shown = md.groupby("Item").size().rename("times_shown")
+exposure = labels.set_index("item").join(shown).fillna(0)
+exposure["times_shown"] = exposure["times_shown"].astype(int)
+exposure[["label", "times_shown"]]
+```
+
+Each item appears between **266 and 276 times** — close enough to perfectly balanced that we can ignore the small differences. (A truly randomized 4-of-10 design would average $4/10 \times 680 = 272$ exposures per item; we are within ±5 of that.)
+
+## Counts Analysis
+
+The simplest thing we can do — and the one a non-statistician would do without thinking — is to *count*. For each item $j$:
+
+- how many times was it *shown*?
+- how many times was it picked *best*?
+- how many times was it picked *worst*?
+
+Then form a simple score:
+
+$$
+\text{score}_j \;=\; \frac{\text{times best}_j}{\text{times shown}_j} \;-\; \frac{\text{times worst}_j}{\text{times shown}_j}
+$$
+
+A score near $+1$ means "almost always picked best when shown"; near $-1$ means "almost always picked worst"; near $0$ means polarizing or middle-of-the-pack. The score is bounded in $[-1, +1]$ by construction.
+
+```{python}
+#| label: counts
+counts = []
+for j in range(1, 11):
+    rows = md.loc[md["Item"] == j]
+    shown_j = len(rows)
+    best_j  = int((rows["Response"] ==  1).sum())
+    worst_j = int((rows["Response"] == -1).sum())
+    counts.append({
+        "item":  j,
+        "shown": shown_j,
+        "best":  best_j,
+        "worst": worst_j,
+        "pct_best":  best_j  / shown_j,
+        "pct_worst": worst_j / shown_j,
+        "score":     (best_j - worst_j) / shown_j,
+    })
+
+counts_df = (pd.DataFrame(counts)
+               .merge(labels[["item", "label", "short"]], on="item")
+               .sort_values("score", ascending=False)
+               .reset_index(drop=True))
+counts_df["rank"] = counts_df.index + 1
+```
+
+### Bootstrap confidence intervals
+
+A single number per item is fine, but the score is noisier for some items than others (an item shown 270 times that's *always* picked best is differently informative from one that's picked best on 51% of screens). Bootstrap CIs are the simplest way to quantify that — resample **respondents** with replacement (because that's the unit of independence), recompute the score, repeat.
+
+```{python}
+#| label: bootstrap
+B = 1000
+respondents = md["Record ID"].unique()
+
+# Pre-index for speed
+by_resp = {r: md.loc[md["Record ID"] == r] for r in respondents}
+
+boot_scores = np.zeros((B, 10))
+for b in range(B):
+    sample = rng.choice(respondents, size=len(respondents), replace=True)
+    boot_df = pd.concat([by_resp[r] for r in sample], ignore_index=True)
+    for j in range(1, 11):
+        rows = boot_df.loc[boot_df["Item"] == j]
+        shown_j = len(rows)
+        if shown_j == 0:
+            boot_scores[b, j-1] = np.nan
+        else:
+            b_j  = int((rows["Response"] ==  1).sum())
+            w_j  = int((rows["Response"] == -1).sum())
+            boot_scores[b, j-1] = (b_j - w_j) / shown_j
+
+ci_lo = np.nanpercentile(boot_scores, 2.5,  axis=0)
+ci_hi = np.nanpercentile(boot_scores, 97.5, axis=0)
+
+counts_df["ci_lo"] = counts_df["item"].map(lambda j: ci_lo[j-1])
+counts_df["ci_hi"] = counts_df["item"].map(lambda j: ci_hi[j-1])
+```
+
+### Counts table and chart
+
+```{python}
+#| echo: false
+#| label: tbl-counts
+display = counts_df[["rank", "label", "shown", "best", "worst",
+                     "pct_best", "pct_worst", "score"]].copy()
+display.columns = ["Rank", "Class", "Shown", "Best", "Worst",
+                   "% Best", "% Worst", "Score"]
+display["% Best"]  = (display["% Best"]  * 100).round(1).astype(str) + "%"
+display["% Worst"] = (display["% Worst"] * 100).round(1).astype(str) + "%"
+display["Score"]   = display["Score"].round(3).map(lambda v: f"{v:+.3f}")
+
+def style_counts(df, sort_col="Rank"):
+    return (df.style
+              .hide(axis="index")
+              .set_caption("Counts-based ranking of MSBA core classes")
+              .set_table_styles([
+                  {"selector": "th",
+                   "props": "background-color:#1f6feb; color:white; "
+                            "font-weight:600; padding:6px 10px; text-align:left;"},
+                  {"selector": "td",
+                   "props": "padding:6px 10px; border-bottom:1px solid #e5e7eb;"},
+                  {"selector": "caption",
+                   "props": "caption-side:top; font-weight:700; "
+                            "color:#1f2937; padding-bottom:6px;"},
+              ]))
+
+style_counts(display)
+```
+
+```{python}
+#| echo: false
+#| label: fig-counts
+#| fig-cap: "Counts score for each class, with 95% bootstrap confidence intervals. Marketing Analytics is the runaway favorite; Analytics Consulting and the summer Marketing/Finance/Ops class are the least liked."
+
+fig, ax = plt.subplots(figsize=(9, 5.5))
+sorted_df = counts_df.sort_values("score").reset_index(drop=True)
+y = np.arange(len(sorted_df))
+bar_color = [PALETTE["mle"] if s >= 0 else PALETTE["counts"] for s in sorted_df["score"]]
+
+ax.barh(y, sorted_df["score"], color=bar_color, edgecolor="white", linewidth=0.6)
+ax.errorbar(sorted_df["score"], y,
+            xerr=[sorted_df["score"] - sorted_df["ci_lo"],
+                  sorted_df["ci_hi"] - sorted_df["score"]],
+            fmt="none", ecolor="#374151", capsize=3, linewidth=1.2)
+
+ax.set_yticks(y)
+ax.set_yticklabels(sorted_df["short"])
+ax.axvline(0, color="#9ca3af", linewidth=1)
+ax.set_xlabel("Counts score  (% best − % worst)")
+ax.set_title("Raw preference: counts score with 95% bootstrap CIs")
+ax.grid(axis="x", alpha=0.5)
+ax.set_axisbelow(True)
+plt.tight_layout()
+plt.show()
+```
+
+**What I see.** Marketing Analytics (MGTA 495) is a clear winner — about half the time it appears on a screen, it's picked as the best class, and it's almost never picked as worst. Business Analytics, Customer Analytics, and Large Data form a positive-score middle pack. SQL, Capstone, AI Math, and BI Systems hover near zero. Analytics Consulting and the summer Marketing/Finance/Ops sequence sit clearly at the bottom — picked worst far more often than best.
+
+The confidence intervals confirm what the eye already suggests: the gaps at the top and bottom are statistically meaningful, while the order of items in the middle three or four is essentially a coin flip.
+
+## From MaxDiff Data to MNL Choices
+
+The counts score is a fine descriptive summary, but it doesn't use all the information in the data. When an item is shown and *not picked* (either as best or worst), that's evidence too — it just gets thrown away by the counts approach. To use it, we need to model the choice process explicitly.
+
+The **multinomial logit (MNL)** model assigns each item $j$ a utility coefficient $\beta_j$. On a screen showing items $\{a, b, c, d\}$, the probability that item $b$ is picked *best* is the **soft-max**:
+
+$$
+P(\text{best} = b \mid \text{shown} = \{a,b,c,d\})
+\;=\; \frac{\exp(\beta_b)}{\exp(\beta_a) + \exp(\beta_b) + \exp(\beta_c) + \exp(\beta_d)}
+$$
+
+The trick for the *worst*-pick: assume the respondent is using the same utilities but *flipped in sign*. After the best pick is removed, only three items remain, and the probability of picking $c$ as worst is
+
+$$
+P(\text{worst} = c \mid \text{best} = b)
+\;=\; \frac{\exp(-\beta_c)}{\exp(-\beta_a) + \exp(-\beta_c) + \exp(-\beta_d)}.
+$$
+
+So each MaxDiff task gives us **two** MNL observations: a best-pick from 4, and a worst-pick from the remaining 3. Across 85 respondents and 8 tasks each, that's $85 \times 8 \times 2 = 1{,}360$ choices going into the likelihood.
+
+**Identifiability.** The soft-max is invariant to shifting every $\beta_j$ by the same constant — if you add 100 to all of them, the probabilities are unchanged. So only $J - 1 = 9$ of the 10 coefficients are identified. The standard fix is to pin one as the **reference**: I set $\beta_1 = 0$ (the AI Math class) and estimate $\beta_2, \ldots, \beta_{10}$. Every other class is then read as "how much more (or less) preferred than AI Math?"
+
+### Reshaping the data
+
+For the likelihood I want a structure that says, *for each of the 680 tasks*: which 4 items were shown, which was picked best, which was picked worst. A list of dictionaries is the most readable form — each task is its own little record.
+
+```{python}
+#| label: reshape
+tasks = []
+for (rid, t), g in md.groupby(["Record ID", "Task"], sort=False):
+    items_shown = g["Item"].to_numpy()
+    resp        = g["Response"].to_numpy()
+    best_item   = int(items_shown[resp ==  1][0])
+    worst_item  = int(items_shown[resp == -1][0])
+    tasks.append({
+        "rid":   rid,
+        "task":  int(t),
+        "items": items_shown,        # 1-indexed item numbers, length 4
+        "best":  best_item,
+        "worst": worst_item,
+    })
+
+# A peek at the first three records
+pd.DataFrame(tasks).head(3)
+```
+
+For numpy efficiency in the likelihood, I also stack these into arrays:
+
+```{python}
+#| label: reshape-arrays
+items_mat = np.array([t["items"] for t in tasks])   # shape (680, 4), 1-indexed
+best_vec  = np.array([t["best"]  for t in tasks])
+worst_vec = np.array([t["worst"] for t in tasks])
+T_total   = len(tasks)
+J         = 10
+print(f"Stacked design: {items_mat.shape[0]} tasks × {items_mat.shape[1]} items per task")
+```
+
+## MNL via Maximum Likelihood
+
+### Log-likelihood
+
+Summing over all $T$ tasks, the joint log-likelihood is
+
+$$
+\ell(\boldsymbol{\beta})
+\;=\; \sum_{t=1}^{T}
+   \Big[\,
+     \beta_{j^*_b(t)}
+   \;-\; \log\!\!\sum_{j \,\in\, \text{shown}(t)}\!\! \exp(\beta_j)
+   \;-\; \beta_{j^*_w(t)}
+   \;-\; \log\!\!\!\!\sum_{j \,\in\, \text{shown}(t)\setminus\{j^*_b(t)\}}\!\!\!\! \exp(-\beta_j)
+   \,\Big]
+$$
+
+where $j^*_b(t)$ and $j^*_w(t)$ are the items picked best and worst on task $t$. The second term in each pair is a **log-sum-exp** — vital for numerical stability, since $\exp(\beta)$ can blow up for moderately large $|\beta|$.
+
+```{python}
+#| label: loglik
+def mnl_log_likelihood(beta_free, items_mat, best_vec, worst_vec):
+    """
+    Log-likelihood of the best-worst MNL model.
+    `beta_free` is length J-1 (the free coefficients).
+    The first coefficient (item 1) is pinned to 0 for identification.
+    """
+    # Re-attach the reference: full beta has length J
+    beta = np.concatenate(([0.0], beta_free))
+
+    # u[t, k] is the utility of the k-th item shown on task t
+    # items_mat is 1-indexed, so subtract 1
+    u = beta[items_mat - 1]                                 # shape (T, 4)
+
+    # --- BEST: log P(best = j*_b | shown) ---
+    # log-soft-max over the 4 shown items
+    log_p_best_all = u - logsumexp(u, axis=1, keepdims=True)
+    # pull out the column for the best-picked item on each task
+    best_pos = (items_mat == best_vec[:, None]).argmax(axis=1)
+    log_p_best = log_p_best_all[np.arange(len(tasks)), best_pos]
+
+    # --- WORST: log P(worst = j*_w | shown \ best) ---
+    # utilities flip sign; mask out the best item so it can't be the worst
+    neg_u = -u
+    mask_remaining = items_mat != best_vec[:, None]           # (T, 4), 3 trues
+    neg_u_masked = np.where(mask_remaining, neg_u, -np.inf)
+    log_p_worst_all = neg_u - logsumexp(neg_u_masked, axis=1, keepdims=True)
+    worst_pos = (items_mat == worst_vec[:, None]).argmax(axis=1)
+    log_p_worst = log_p_worst_all[np.arange(len(tasks)), worst_pos]
+
+    return np.sum(log_p_best + log_p_worst)
+```
+
+Two things in this function are worth pausing on:
+
+1. **`logsumexp`**, not `np.log(np.sum(np.exp(...)))`. The two are mathematically identical; numerically the second one will produce `inf` or `nan` for utilities much above ~700, while `logsumexp` shifts by the row maximum first and stays well-behaved.
+2. **Masking the best item out of the worst-pick denominator.** Setting the masked entries to `-np.inf` (so `exp(-inf) = 0`) is cleaner than slicing — the indices for "which item was worst" still refer to columns of the original `items_mat`, and we don't have to keep track of a shrinking matrix.
+
+### Maximize it
+
+`scipy.optimize.minimize` minimizes, so we pass the negative log-likelihood.
+
+```{python}
+#| label: mle-fit
+def neg_ll(beta_free):
+    return -mnl_log_likelihood(beta_free, items_mat, best_vec, worst_vec)
+
+opt = minimize(
+    fun     = neg_ll,
+    x0      = np.zeros(J - 1),
+    method  = "BFGS",
+    options = {"disp": False},
+)
+
+beta_hat_free = opt.x
+beta_hat_full = np.concatenate(([0.0], beta_hat_free))
+
+# Standard errors from the BFGS-approximated inverse Hessian
+se_free = np.sqrt(np.diag(opt.hess_inv))
+se_full = np.concatenate(([np.nan], se_free))   # reference item has no SE
+
+print(f"Converged: {opt.success}")
+print(f"Final log-likelihood: {-opt.fun:.2f}")
+```
+
+### Shares of preference
+
+The $\hat\beta_j$'s are interpretable on a log-scale (an extra unit of $\beta$ multiplies the odds of being picked best by $e$), but most readers find **shares of preference** easier to digest. The share for item $j$ is
+
+$$
+\hat s_j \;=\; \frac{\exp(\hat\beta_j)}{\sum_{k=1}^{10} \exp(\hat\beta_k)}
+$$
+
+which answers the cleaner question: *"if all 10 classes were on a single screen, what fraction of best-picks would each one get?"* The shares sum to 1 across items, so they slot directly into a market-share-style chart.
+
+```{python}
+#| label: mle-shares
+mle_shares = np.exp(beta_hat_full) / np.exp(beta_hat_full).sum()
+
+mle_df = labels[["item", "label", "short"]].copy()
+mle_df["beta"]  = beta_hat_full
+mle_df["se"]    = se_full
+mle_df["share"] = mle_shares
+mle_df = mle_df.sort_values("share", ascending=False).reset_index(drop=True)
+mle_df["rank"]  = mle_df.index + 1
+```
+
+```{python}
+#| echo: false
+#| label: tbl-mle
+disp_mle = mle_df[["rank", "label", "beta", "se", "share"]].copy()
+disp_mle.columns = ["Rank", "Class", "β̂", "SE", "Share"]
+disp_mle["β̂"]   = disp_mle["β̂"].map(lambda v: f"{v:+.3f}")
+disp_mle["SE"]    = disp_mle["SE"].map(lambda v: "—" if np.isnan(v) else f"{v:.3f}")
+disp_mle["Share"] = (disp_mle["Share"] * 100).round(2).astype(str) + "%"
+
+(disp_mle.style
+       .hide(axis="index")
+       .set_caption("MNL coefficients and shares of preference (MLE)")
+       .set_table_styles([
+           {"selector": "th",
+            "props": "background-color:#1f6feb; color:white; font-weight:600; "
+                     "padding:6px 10px; text-align:left;"},
+           {"selector": "td",
+            "props": "padding:6px 10px; border-bottom:1px solid #e5e7eb;"},
+           {"selector": "caption",
+            "props": "caption-side:top; font-weight:700; color:#1f2937; padding-bottom:6px;"},
+       ]))
+```
+
+```{python}
+#| echo: false
+#| label: fig-mle-shares
+#| fig-cap: "MNL share of preference for each class, fitted by maximum likelihood."
+
+fig, ax = plt.subplots(figsize=(9, 5.5))
+sorted_mle = mle_df.sort_values("share").reset_index(drop=True)
+y = np.arange(len(sorted_mle))
+ax.barh(y, sorted_mle["share"] * 100, color=PALETTE["mle"],
+        edgecolor="white", linewidth=0.6)
+
+for i, v in enumerate(sorted_mle["share"]):
+    ax.text(v * 100 + 0.4, i, f"{v*100:.1f}%", va="center",
+            color=PALETTE["mle"], fontsize=9, fontweight="bold")
+
+ax.set_yticks(y)
+ax.set_yticklabels(sorted_mle["short"])
+ax.set_xlabel("Share of preference  (%)")
+ax.set_title("MLE shares of preference across the 10 core MSBA classes")
+ax.grid(axis="x", alpha=0.5)
+ax.set_axisbelow(True)
+ax.set_xlim(0, max(sorted_mle["share"]) * 100 * 1.15)
+plt.tight_layout()
+plt.show()
+```
+
+**Comparing to the counts ranking.** The top and bottom are identical to the counts result — Marketing Analytics first by a wide margin, the summer Marketing/Finance/Ops sequence and Analytics Consulting at the bottom. The interesting movement is in the middle: Large Data (MGTA 452) climbs above SQL in the MNL ranking even though their counts scores are similar, because the MNL is also using the *un-picked* information. Each time Large Data appeared on screen and *wasn't* picked worst — even if it wasn't picked best either — that's evidence of mild positive preference, and the MNL absorbs it. The counts score throws that information away.
+
+## MNL via Bayesian Estimation
+
+For the Bayesian version, the same likelihood drives the analysis — but we now combine it with a **prior** over $\boldsymbol{\beta}$ and explore the resulting *posterior* distribution. Bayes' rule:
+
+$$
+\pi(\boldsymbol{\beta} \mid \boldsymbol{y})
+\;\propto\;
+L(\boldsymbol{\beta}) \cdot \pi(\boldsymbol{\beta})
+$$
+
+The likelihood $L(\boldsymbol{\beta})$ is the same MNL likelihood from above. For the prior, following the week-7 deck, I use a **weakly informative multivariate normal**:
+
+$$
+\boldsymbol{\beta} \;\sim\; \mathcal{N}\!\bigl(\mathbf{0},\; 10 \cdot I_9\bigr).
+$$
+
+A standard deviation of $\sqrt{10} \approx 3.16$ on each coefficient is generous — it puts essentially all the prior mass on $|\beta_j| < 6.3$, which on the log-odds scale corresponds to differences in choice probability bigger than anything we'd expect to see in real preference data. The prior nudges the chain away from numerical pathologies (a $\beta = 50$ region the likelihood is indifferent about), without meaningfully pulling the posterior away from the data.
+
+### The sampler
+
+The MNL likelihood has no conjugate prior — the soft-max doesn't factor into a tidy closed form — so I sample with a **random-walk Metropolis** algorithm. Each iteration:
+
+1. Propose $\boldsymbol{\beta}^* \;=\; \boldsymbol{\beta}^{(t-1)} + \boldsymbol{\epsilon}$, with $\boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, s^2 I)$.
+2. Compute the log acceptance ratio $\log A \;=\; \log \pi(\boldsymbol{\beta}^* \mid \boldsymbol{y}) - \log \pi(\boldsymbol{\beta}^{(t-1)} \mid \boldsymbol{y})$.
+3. Draw $u \sim \text{Uniform}(0,1)$. If $\log u < \log A$, accept ($\boldsymbol{\beta}^{(t)} = \boldsymbol{\beta}^*$); otherwise reject ($\boldsymbol{\beta}^{(t)} = \boldsymbol{\beta}^{(t-1)}$).
+
+Working in **log space** for the accept/reject step is non-negotiable: the un-normalized posterior on its natural scale will underflow to zero almost immediately in this dimension, but log-posteriors stay comfortably finite.
+
+```{python}
+#| label: mh-sampler
+def log_posterior(beta_free, prior_var=10.0):
+    """Un-normalized log posterior:  log L + log prior."""
+    log_lik   = mnl_log_likelihood(beta_free, items_mat, best_vec, worst_vec)
+    log_prior = -0.5 * np.sum(beta_free ** 2) / prior_var
+    return log_lik + log_prior
+
+def metropolis(beta_init, n_iter, step_size, rng):
+    K = len(beta_init)
+    draws = np.zeros((n_iter, K))
+    beta = beta_init.copy()
+    lp   = log_posterior(beta)
+    n_accept = 0
+    for t in range(n_iter):
+        prop   = beta + rng.normal(0.0, step_size, K)
+        lp_new = log_posterior(prop)
+        if np.log(rng.random()) < lp_new - lp:
+            beta = prop
+            lp   = lp_new
+            n_accept += 1
+        draws[t] = beta
+    return draws, n_accept / n_iter
+```
+
+### Tuning the step size
+
+The proposal scale $s$ is the only knob, and it matters. Too small and the chain accepts almost every move but barely budges; too large and it accepts almost nothing and gets stuck. The standard rule of thumb is to aim for an acceptance rate around **25–40%** in moderate dimensions. I ran short (500-iteration) pilots over a grid of step sizes to find one that lands in that range.
+
+```{python}
+#| label: tune-step
+candidate_steps = [0.20, 0.10, 0.07, 0.05, 0.03]
+pilot_results = []
+for s in candidate_steps:
+    _, ar = metropolis(np.zeros(J - 1), n_iter=500, step_size=s,
+                       rng=np.random.default_rng(0))
+    pilot_results.append({"step_size": s, "acceptance_rate": ar})
+
+pilot_df = pd.DataFrame(pilot_results)
+pilot_df["acceptance_rate"] = (pilot_df["acceptance_rate"] * 100).round(1).astype(str) + "%"
+pilot_df
+```
+
+A step size around **0.07** lands close to 30%, which is the sweet spot. I use that for the production run.
+
+### Production run
+
+```{python}
+#| label: mh-run
+N_ITER   = 20_000
+BURN_IN  =  5_000          # discard first 25%
+THIN     =      5          # keep every 5th draw post-burn
+STEP     =   0.07
+
+draws, accept_rate = metropolis(
+    beta_init = beta_hat_free,         # warm start at the MLE
+    n_iter    = N_ITER,
+    step_size = STEP,
+    rng       = np.random.default_rng(42),
+)
+
+post = draws[BURN_IN::THIN]            # post-burn-in, thinned
+print(f"Total iterations:        {N_ITER:,}")
+print(f"Burn-in discarded:       {BURN_IN:,}")
+print(f"Thinning:                every {THIN}")
+print(f"Posterior sample size:   {len(post):,}")
+print(f"Final acceptance rate:   {accept_rate:.1%}")
+```
+
+Starting the chain at the MLE is a small luxury — it skips the initial wandering phase entirely. I still discard the first 5,000 iterations to be safe, and thin by 5 to reduce autocorrelation between consecutive draws.
+
+### Diagnostics: did the chain converge?
+
+The two-second sniff test is the **trace plot**: plot the chain over time and look for the "fuzzy caterpillar" — random-looking up-and-down motion around a stable mean, with no visible drift or trend. Drift means the chain is still finding the high-probability region; flat horizontal stretches mean it's stuck.
+
+```{python}
+#| echo: false
+#| label: fig-trace
+#| fig-cap: "Trace plots for three of the nine free coefficients. After burn-in (red dashed line), the chains look like fuzzy caterpillars around stable means — what we want to see."
+
+# Pick three coefficients spanning the preference range
+# β index 8 = item 9 (Marketing Analytics, the favorite)
+# β index 4 = item 5 (Business Analytics, middle of pack)
+# β index 5 = item 6 (Analytics Consulting, the least preferred)
+trace_idx = [8, 4, 5]
+trace_items = [9, 5, 6]
+trace_names = [labels.loc[labels["item"] == it, "short"].iloc[0] for it in trace_items]
+
+fig, axes = plt.subplots(3, 1, figsize=(9, 6.5), sharex=True)
+for ax, k, name in zip(axes, trace_idx, trace_names):
+    # draws columns are indexed 0..8 for items 2..10
+    ax.plot(draws[:, k], color=PALETTE["bayes"], linewidth=0.5, alpha=0.85)
+    ax.axhline(beta_hat_free[k], color="#374151",
+               linestyle=":", linewidth=1.2, label="MLE point estimate")
+    ax.axvline(BURN_IN, color=PALETTE["accent"],
+               linestyle="--", linewidth=1.2, label="end of burn-in")
+    ax.set_ylabel(f"β  ({name})", fontsize=10)
+    ax.grid(alpha=0.4)
+    ax.set_axisbelow(True)
+axes[0].legend(frameon=False, loc="upper right", fontsize=9)
+axes[-1].set_xlabel("MCMC iteration")
+fig.suptitle("Trace plots — random-walk Metropolis", y=1.01, fontsize=12, fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+All three traces show the textbook pattern: a quick climb at the start (gone by iteration 1,000), then steady oscillation around a stable mean for the rest of the run.
+
+### Posterior summaries
+
+For each parameter I take the posterior **mean** as a point summary, and the **2.5th–97.5th percentile range** as a 95% **credible interval**. For shares, I push every post-burn-in draw through the soft-max separately, then take the posterior mean of the resulting share — this is what makes Bayesian inference so much cleaner than the MLE for derived quantities, where the MLE would need the delta method.
+
+```{python}
+#| label: posterior-summary
+# Full β draws including the pinned reference
+post_full = np.hstack([np.zeros((len(post), 1)), post])      # (S, 10)
+post_means = post_full.mean(axis=0)
+post_lo    = np.percentile(post_full, 2.5,  axis=0)
+post_hi    = np.percentile(post_full, 97.5, axis=0)
+
+# Per-draw shares
+exp_draws  = np.exp(post_full)
+share_draws = exp_draws / exp_draws.sum(axis=1, keepdims=True)
+share_mean = share_draws.mean(axis=0)
+share_lo   = np.percentile(share_draws, 2.5,  axis=0)
+share_hi   = np.percentile(share_draws, 97.5, axis=0)
+
+bayes_df = labels[["item", "label", "short"]].copy()
+bayes_df["post_mean"] = post_means
+bayes_df["ci_lo"]     = post_lo
+bayes_df["ci_hi"]     = post_hi
+bayes_df["share"]     = share_mean
+bayes_df["share_lo"]  = share_lo
+bayes_df["share_hi"]  = share_hi
+bayes_df = bayes_df.sort_values("share", ascending=False).reset_index(drop=True)
+bayes_df["rank"] = bayes_df.index + 1
+```
+
+```{python}
+#| echo: false
+#| label: tbl-bayes
+disp_b = bayes_df[["rank", "label", "post_mean", "ci_lo", "ci_hi", "share"]].copy()
+disp_b["post_mean"] = disp_b["post_mean"].map(lambda v: f"{v:+.3f}")
+disp_b["95% CI"]    = [f"[{lo:+.2f}, {hi:+.2f}]"
+                       for lo, hi in zip(disp_b["ci_lo"], disp_b["ci_hi"])]
+disp_b["Share"]     = (disp_b["share"] * 100).round(2).astype(str) + "%"
+disp_b = disp_b[["rank", "label", "post_mean", "95% CI", "Share"]]
+disp_b.columns = ["Rank", "Class", "Posterior mean β̂", "95% CI", "Posterior share"]
+
+(disp_b.style
+       .hide(axis="index")
+       .set_caption("MNL coefficients and shares: posterior summaries from MCMC")
+       .set_table_styles([
+           {"selector": "th",
+            "props": "background-color:#d97706; color:white; font-weight:600; "
+                     "padding:6px 10px; text-align:left;"},
+           {"selector": "td",
+            "props": "padding:6px 10px; border-bottom:1px solid #e5e7eb;"},
+           {"selector": "caption",
+            "props": "caption-side:top; font-weight:700; color:#1f2937; padding-bottom:6px;"},
+       ]))
+```
+
+```{python}
+#| echo: false
+#| label: fig-bayes-shares
+#| fig-cap: "Bayesian posterior shares of preference with 95% credible intervals — error bars on derived quantities, with no asymptotic approximation needed."
+
+fig, ax = plt.subplots(figsize=(9, 5.5))
+sorted_b = bayes_df.sort_values("share").reset_index(drop=True)
+y = np.arange(len(sorted_b))
+ax.barh(y, sorted_b["share"] * 100, color=PALETTE["bayes"],
+        edgecolor="white", linewidth=0.6)
+ax.errorbar(sorted_b["share"] * 100, y,
+            xerr=[(sorted_b["share"] - sorted_b["share_lo"]) * 100,
+                  (sorted_b["share_hi"] - sorted_b["share"])  * 100],
+            fmt="none", ecolor="#374151", capsize=3, linewidth=1.2)
+
+ax.set_yticks(y)
+ax.set_yticklabels(sorted_b["short"])
+ax.set_xlabel("Posterior share of preference  (%)")
+ax.set_title("Bayesian shares with 95% credible intervals")
+ax.grid(axis="x", alpha=0.5)
+ax.set_axisbelow(True)
+plt.tight_layout()
+plt.show()
+```
+
+**MLE vs. Bayes — do they agree?** They should, and they do. The posterior means line up to within a hundredth of the MLE point estimates for every item, and the posterior SDs are essentially identical to the BFGS-derived standard errors. Under a diffuse prior and well-identified parameters, this is exactly the theoretical guarantee: the posterior is asymptotically Gaussian, centered at the MLE, with the inverse-information matrix as its covariance. The Bayesian machinery doesn't move the answer — it gives us a richer way to *describe* it (full credible intervals on shares, no asymptotic delta-method gymnastics).
+
+## Comparing the Three Methods
+
+### Side-by-side ranking table
+
+```{python}
+#| echo: false
+#| label: tbl-compare
+combo = (
+    labels[["item", "label", "short"]]
+      .merge(counts_df[["item", "score", "rank"]].rename(
+              columns={"score": "counts_score", "rank": "counts_rank"}),
+             on="item")
+      .merge(mle_df[["item", "share", "rank"]].rename(
+              columns={"share": "mle_share", "rank": "mle_rank"}),
+             on="item")
+      .merge(bayes_df[["item", "share", "rank"]].rename(
+              columns={"share": "bayes_share", "rank": "bayes_rank"}),
+             on="item")
+      .sort_values("mle_rank")
+      .reset_index(drop=True)
+)
+
+disp_c = pd.DataFrame({
+    "Class":              combo["label"],
+    "Counts score":       combo["counts_score"].map(lambda v: f"{v:+.3f}"),
+    "Counts rank":        combo["counts_rank"],
+    "MLE share":          (combo["mle_share"] * 100).round(2).astype(str) + "%",
+    "MLE rank":           combo["mle_rank"],
+    "Bayes share":        (combo["bayes_share"] * 100).round(2).astype(str) + "%",
+    "Bayes rank":         combo["bayes_rank"],
+})
+
+(disp_c.style
+       .hide(axis="index")
+       .set_caption("Three-way comparison of class rankings — sorted by MLE rank")
+       .set_table_styles([
+           {"selector": "th",
+            "props": "background-color:#1f2937; color:white; font-weight:600; "
+                     "padding:6px 10px; text-align:left;"},
+           {"selector": "td",
+            "props": "padding:6px 10px; border-bottom:1px solid #e5e7eb;"},
+           {"selector": "caption",
+            "props": "caption-side:top; font-weight:700; color:#1f2937; padding-bottom:6px;"},
+       ]))
+```
+
+### Side-by-side bar charts
+
+```{python}
+#| echo: false
+#| label: fig-compare
+#| fig-cap: "Three views of the same preferences. Top and bottom items agree across methods; the middle ordering shifts a little as more information enters the model."
+
+# Color each class consistently across all three panels.
+# Use MLE rank to assign a perceptually graded color from the same blue ramp.
+import matplotlib.cm as cm
+cmap = cm.get_cmap("Blues")
+color_by_item = {it: cmap(0.35 + 0.55 * (combo.set_index("item").loc[it, "mle_rank"] - 1) / 9)
+                 for it in range(1, 11)}
+
+fig, axes = plt.subplots(1, 3, figsize=(13, 5.5))
+
+# Panel 1: Counts
+panel1 = counts_df.sort_values("score").reset_index(drop=True)
+axes[0].barh(np.arange(len(panel1)), panel1["score"],
+             color=[color_by_item[i] for i in panel1["item"]],
+             edgecolor="white", linewidth=0.6)
+axes[0].axvline(0, color="#9ca3af", linewidth=1)
+axes[0].set_yticks(np.arange(len(panel1)))
+axes[0].set_yticklabels(panel1["short"], fontsize=9)
+axes[0].set_title("Counts score", color=PALETTE["counts"])
+axes[0].set_xlabel("% best − % worst")
+axes[0].grid(axis="x", alpha=0.5); axes[0].set_axisbelow(True)
+
+# Panel 2: MLE
+panel2 = mle_df.sort_values("share").reset_index(drop=True)
+axes[1].barh(np.arange(len(panel2)), panel2["share"] * 100,
+             color=[color_by_item[i] for i in panel2["item"]],
+             edgecolor="white", linewidth=0.6)
+axes[1].set_yticks(np.arange(len(panel2)))
+axes[1].set_yticklabels(panel2["short"], fontsize=9)
+axes[1].set_title("MLE share of preference", color=PALETTE["mle"])
+axes[1].set_xlabel("Share (%)")
+axes[1].grid(axis="x", alpha=0.5); axes[1].set_axisbelow(True)
+
+# Panel 3: Bayes
+panel3 = bayes_df.sort_values("share").reset_index(drop=True)
+axes[2].barh(np.arange(len(panel3)), panel3["share"] * 100,
+             color=[color_by_item[i] for i in panel3["item"]],
+             edgecolor="white", linewidth=0.6)
+axes[2].errorbar(panel3["share"] * 100, np.arange(len(panel3)),
+                 xerr=[(panel3["share"] - panel3["share_lo"]) * 100,
+                       (panel3["share_hi"] - panel3["share"])  * 100],
+                 fmt="none", ecolor="#374151", capsize=2, linewidth=1)
+axes[2].set_yticks(np.arange(len(panel3)))
+axes[2].set_yticklabels(panel3["short"], fontsize=9)
+axes[2].set_title("Bayes posterior share + 95% CI", color=PALETTE["bayes"])
+axes[2].set_xlabel("Share (%)")
+axes[2].grid(axis="x", alpha=0.5); axes[2].set_axisbelow(True)
+
+fig.suptitle("Three methods, one ranking — color follows the MLE order",
+             y=1.02, fontsize=13, fontweight="bold")
+plt.tight_layout()
+plt.show()
+```
+
+### Where the methods agree and disagree
+
+The three panels tell the same story at the **extremes**:
+
+- Marketing Analytics is the top class by every method, by a lot.
+- Analytics Consulting and the summer Marketing/Finance/Ops sequence are at the bottom by every method.
+- The middle of the ranking — Customer Analytics, Business Analytics, Large Data, Capstone, SQL — moves a position or two between methods, exactly where the credible intervals in the Bayes panel are widest.
+
+**What the MNL adds over the counts analysis.** The MNL models the choice process explicitly: every time an item appears on a screen, it contributes to the likelihood — whether it was picked, not-picked, or even picked-as-worst. The counts score uses only the best- and worst-picks; the un-picked information is discarded. For the items that are clearly best or clearly worst, this hardly matters (the picks themselves are unambiguous). For the middle of the pack, where items are often shown but not picked, the MNL squeezes more juice out of the same data. That's why Large Data, SQL, and Capstone shuffle a little between the two methods.
+
+**What Bayes adds over the MLE.** With MCMC draws in hand, computing the 95% credible interval for any derived quantity is one line of code: push every draw through the function, take the 2.5th and 97.5th percentiles. Want a CI for "the share of preference for Marketing Analytics among the top 3 classes"? Easy — compute that ratio inside every draw, then take quantiles. Doing the same from an MLE requires the delta method, which is fine for a single coefficient but a chore for nonlinear functions of many parameters. Bayesian inference doesn't move the *answer* in a well-identified problem like this one, but it makes the full uncertainty distribution something you can manipulate directly.
+
+## Discussion
+
+For an MSBA student trying to decide which class to look forward to: this cohort really likes **Marketing Analytics** (MGTA 495, Prof. Yavorsky). It's not close — the model says roughly **30 cents of every preference-dollar** in the program belongs to that one class. The next tier is **Business Analytics, Customer Analytics, and Large Data** — about 10–12% share each, all clearly above the field. The summer Marketing/Finance/Operations sequence and **Analytics Consulting** are the ones students are least keen on; they each pull only 4–5% share.
+
+A few caveats worth saying out loud:
+
+- The sample is **85 self-selecting students** from a single cohort. Preferences may not generalize to a different year or program.
+- Several of the classes were **already taken** by the time of the survey, and others were ahead. "Like" is partly a retrospective evaluation and partly a prospective one — and those two things may not work the same way.
+- Instructor effects are bundled into the class labels (e.g. *MGTA 495 with Yavorsky*). If a different professor taught the same class, the ranking could look different.
+
+On the methodological side, the three approaches each have a niche:
+
+- **Counts** is the right tool for a quick descriptive snapshot — the kind you'd put on an executive dashboard. It needs zero statistical machinery and is easy to explain to a non-technical reader.
+- **MLE MNL** is the right tool when you need a single defensible number with classical standard errors. It uses all the data, including the implicit information in items that were shown but not chosen.
+- **Bayesian MNL** is the right tool when you care about uncertainty on **derived quantities** — shares, market simulations, "what if we replaced one class with a new one" scenarios — or when you want to extend the model **hierarchically** to estimate per-respondent preferences and identify segments. The hierarchical Bayes extension (each respondent has their own $\boldsymbol{\beta}_i$, drawn from a population distribution that's itself estimated) is the natural next step for this dataset, and is where the Bayesian framework starts to genuinely outperform the MLE rather than just dressing it up in nicer plots.
+
+If I had another afternoon, the hierarchical version is exactly what I'd build next: with 85 respondents and 8 tasks each, there is enough data to start seeing per-student preference patterns, and the segmentation question — *are there two distinct groups in the cohort, or a single shared ranking?* — is more interesting than the population-average answer this post settled for.
